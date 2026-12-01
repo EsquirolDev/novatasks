@@ -46,8 +46,8 @@ server/
 shared/
   types.ts     tipos compartidos API ↔ web
 src/
-  components/  NovaInput, ProjectCard
-  views/       Today (Hoy), Notes (Aparcamiento)
+  components/  NovaInput, ProjectCard, NoteItem
+  views/       Today (Hoy), Tasks (Tareas), Notes (Aparcamiento)
 data/          novatasks.db (ignorada por git)
 ```
 
@@ -76,8 +76,12 @@ Reglas garantizadas por la propia base de datos:
 | GET            | `/api/daily-briefing`    | JSON; `?format=text` devuelve el mensaje para Discord           |
 | GET/POST/PATCH | `/api/projects[/:id]`    | proyectos (`?status=active`)                                    |
 | GET/POST/PATCH | `/api/tasks[/:id]`       | tareas (`focus: true` al crear la mete en el foco)              |
+| GET            | `/api/tasks/pending`     | tareas abiertas fuera del foco de hoy (vista «Tareas»)          |
 | POST/DELETE    | `/api/tasks/:id/focus`   | meter / sacar del foco de hoy                                   |
 | GET/POST       | `/api/notes`             | notas (`?q=` para buscar)                                       |
+| PATCH/DELETE   | `/api/notes/:id`         | editar / eliminar una idea                                      |
+| POST           | `/api/notes/:id/nova`    | `{ messages }` → Nova propone (y afina) una tarea para la idea  |
+| POST           | `/api/notes/:id/to-task` | `{ title, focus?, keep_note? }` → convierte la idea en tarea    |
 
 ## Nova (LLM)
 
