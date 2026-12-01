@@ -14,7 +14,7 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
 
   return (
     <article className="py-6 first:pt-4 last:pb-0">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex items-center justify-between gap-3">
         <h3 className="nv-item-title nv-user min-w-0" dir="auto">
           {project.title}
         </h3>
@@ -22,7 +22,7 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
           type="button"
           onClick={pause}
           disabled={busy}
-          className="nv-btn nv-btn-ghost nv-btn-sm -mt-1 -mr-3"
+          className="nv-btn nv-btn-ghost nv-btn-sm -my-3 -mr-3 flex-none"
           aria-label={`Pausar «${project.title}»`}
           title="Deja libre su hueco. Lo retomas cuando quieras desde «En pausa», con su punto de guardado"
         >

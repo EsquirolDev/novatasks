@@ -207,19 +207,20 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
       >
         {task.title}
       </label>
-      {current && <span className="nv-meta font-semibold text-nova-ink max-sm:sr-only">Ahora</span>}
       {!done && (
         <button
           type="button"
           disabled={busy}
           onClick={() => act(() => api.unfocus(task.id), 'No se pudo sacar del foco.')}
           title="La saca del foco de hoy; sigue esperando en «Tareas»"
-          className="nv-btn nv-btn-ghost nv-btn-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          className={`nv-btn nv-btn-ghost nv-btn-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${current ? 'max-sm:-mr-3' : '-mr-3'}`}
           aria-label={`Hoy no: sacar «${task.title}» del foco`}
         >
           Hoy no
         </button>
       )}
+      {/* «Ahora» al final: el botón que aparece al pasar el ratón no le deja un hueco a la derecha */}
+      {current && <span className="nv-meta font-semibold text-nova-ink max-sm:sr-only">Ahora</span>}
       {error && (
         <p className="nv-alert w-full pb-3 pl-9 max-sm:pl-8" role="alert">
           {error}

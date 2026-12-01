@@ -24,7 +24,7 @@ export function Tasks({ version }: { version: number }) {
       </header>
 
       <section aria-labelledby="pending-h" className="min-w-0 lg:col-span-8">
-        <div className="mb-4 flex items-baseline justify-between gap-4">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
           <h2 id="pending-h" className="nv-section-title">
             Cuando quieras
           </h2>
@@ -132,17 +132,8 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
           <p className="nv-meta">Anotada {ago(task.created_at)}</p>
         </div>
       )}
-      <div className="ml-auto flex items-center gap-1 max-sm:w-full max-sm:pl-8">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => act(() => api.focus(task.id), 'No se pudo pasar a hoy.')}
-          className="nv-btn nv-btn-ghost nv-btn-sm text-ink"
-          aria-label={`Para hoy: meter «${task.title}» en el foco de hoy`}
-        >
-          <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
-          Para hoy
-        </button>
+      {/* Lo que aparece al pasar el ratón va delante: «Para hoy» queda siempre pegado al borde, bajo el contador */}
+      <div className="ml-auto flex items-center gap-1 max-sm:w-full max-sm:justify-end">
         <span className="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           <button
             type="button"
@@ -165,6 +156,16 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
             Soltar
           </button>
         </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => act(() => api.focus(task.id), 'No se pudo pasar a hoy.')}
+          className="nv-btn nv-btn-ghost nv-btn-sm -mr-3 text-ink"
+          aria-label={`Para hoy: meter «${task.title}» en el foco de hoy`}
+        >
+          <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
+          Para hoy
+        </button>
       </div>
       {error && (
         <p className="nv-alert w-full pl-9" role="alert">
