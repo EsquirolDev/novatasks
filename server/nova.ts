@@ -203,10 +203,10 @@ function fallbackTitle(content: string, title: string | null): string {
 
 export async function chatAboutNote(noteId: number, messages: NovaChatMessage[]): Promise<NovaChatReply> {
   const note = repo.getNote(noteId);
-  if (!note) throw new repo.DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+  if (!note) throw new repo.DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
 
   const fallback: NovaChatReply = {
-    reply: 'Ahora no puedo pensar con Claude. Te dejo el título de la idea como tarea: edítalo a tu gusto.',
+    reply: 'Ahora mismo no puedo consultar a Claude, así que te propongo la idea tal cual como tarea. Cámbiala a tu gusto.',
     task_title: fallbackTitle(note.content, note.title),
     llm: false,
   };

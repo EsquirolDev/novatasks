@@ -118,7 +118,13 @@ function Status() {
     <span
       className={`nv-meta ${online ? 'max-sm:sr-only' : 'font-semibold text-danger'}`}
       role="status"
-      title={online ? 'La API de NovaTasks responde' : 'La API no responde: revisa el servicio novatasks'}
+      title={
+        online
+          ? 'El servidor de NovaTasks responde'
+          : navigator.onLine
+            ? 'El servidor de NovaTasks no responde. Revisa el servicio novatasks'
+            : 'No tienes conexión a internet'
+      }
     >
       {online ? 'En línea' : 'Sin conexión'}
     </span>

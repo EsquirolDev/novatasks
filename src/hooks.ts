@@ -10,7 +10,8 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = useCallback(async (fn: () => Promise<unknown>, fallback?: string): Promise<boolean> => {
+  /** `action` dice qué no se hizo si falla: «No se pudo pausar.» */
+  const run = useCallback(async (fn: () => Promise<unknown>, action: string): Promise<boolean> => {
     if (running.current) return false;
     running.current = true;
     setBusy(true);
@@ -19,7 +20,7 @@ export function useAction() {
       await fn();
       return true;
     } catch (err) {
-      setError(errorText(err, fallback));
+      setError(errorText(err, action));
       return false;
     } finally {
       running.current = false;
@@ -49,7 +50,7 @@ export function useLoad<T>(fetcher: () => Promise<T>, deps: unknown[], delayMs =
       },
       (err) => {
         if (n !== seq.current) return;
-        setError(errorText(err, 'No se pudo cargar.'));
+        setError(errorText(err));
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -29,10 +29,10 @@ export function Today({ version }: { version: number }) {
       <div className="min-w-0 space-y-14 lg:col-span-7">
         {error && (
           <p className="nv-alert" role="alert">
-            No se pudo actualizar: {error.charAt(0).toLowerCase() + error.slice(1)} Lo que ves puede no estar al día.
+            No se pudo actualizar. {error} Lo que ves puede estar desfasado.
           </p>
         )}
-        <TopTask task={top} date={data.date} total={focus.length} done={doneCount} onChange={load} />
+        <TopTask task={top} date={data.date} total={focus.length} onChange={load} />
 
         <section aria-labelledby="focus-h">
           <div className="mb-4 flex items-baseline justify-between gap-4">
@@ -40,7 +40,7 @@ export function Today({ version }: { version: number }) {
               Foco de hoy
             </h2>
             <p className="nv-meta">
-              {doneCount > 0 ? `Hechas: ${doneCount} de ${focus.length}` : `${focus.length} de ${MAX_FOCUS_TASKS}`}
+              {doneCount > 0 ? `Hechas: ${doneCount} de ${focus.length}` : `${focus.length} de ${MAX_FOCUS_TASKS} renglones`}
             </p>
           </div>
           <Sheet focus={focus} top={top} onChange={load} />
@@ -95,19 +95,19 @@ function TopTask({
   task,
   date,
   total,
-  done,
   onChange,
 }: {
   task: Task | null;
   date: string;
   total: number;
-  done: number;
   onChange: () => void;
 }) {
   const { run, busy, error } = useAction();
 
-  async function act(fn: () => Promise<unknown>) {
-    if (await run(fn, 'No se pudo guardar.')) onChange();
+  // Tras un fallo también se recarga: puede que la tarea cambiara en otra pestaña.
+  async function act(fn: () => Promise<unknown>, action: string) {
+    await run(fn, action);
+    onChange();
   }
 
   let title: string;
@@ -116,11 +116,12 @@ function TopTask({
     title = task.title;
     lede = 'Lo más importante de hoy. Lo demás puede esperar a que termines esto.';
   } else if (total > 0) {
+    // Sin ninguna abierta, todas las del foco están hechas.
     title = 'Hoy ya está.';
-    lede = `Has cerrado ${done} de ${total}. Lo que quede, mañana, sin culpa.`;
+    lede = `${total === 1 ? 'Has cerrado la tarea del foco.' : `Has cerrado las ${total} tareas del foco.`} Si te apetece más, trae otra desde «Tareas»; si no, descansa sin culpa.`;
   } else {
     title = 'Elige una sola cosa.';
-    lede = 'Escríbela en el primer renglón del foco o pásala desde «Tareas».';
+    lede = 'Escríbela en el primer renglón de abajo o tráela desde «Tareas».';
   }
 
   const day = longDay(date);
@@ -144,13 +145,19 @@ function TopTask({
           <button
             type="button"
             disabled={busy}
-            onClick={() => act(() => api.updateTask(task.id, { status: 'done' }))}
+            onClick={() => act(() => api.updateTask(task.id, { status: 'done' }), 'No se pudo marcar como hecha.')}
             className="nv-btn nv-btn-primary"
           >
             <Icon name="check" size={18} />
             Marcar como hecha
           </button>
-          <button type="button" disabled={busy} onClick={() => act(() => api.unfocus(task.id))} className="nv-btn nv-btn-secondary">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => act(() => api.unfocus(task.id), 'No se pudo sacar del foco.')}
+            className="nv-btn nv-btn-secondary"
+            title="La saca del foco de hoy; sigue esperando en «Tareas»"
+          >
             Hoy no
           </button>
         </div>
@@ -169,8 +176,9 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
   const id = `task-${task.id}`;
   const { run, busy, error } = useAction();
 
-  async function act(fn: () => Promise<unknown>) {
-    if (await run(fn, 'No se pudo guardar.')) onChange();
+  async function act(fn: () => Promise<unknown>, action: string) {
+    await run(fn, action);
+    onChange();
   }
 
   return (
@@ -181,7 +189,12 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
         type="checkbox"
         checked={done}
         disabled={busy}
-        onChange={() => act(() => api.updateTask(task.id, { status: done ? 'open' : 'done' }))}
+        onChange={() =>
+          act(
+            () => api.updateTask(task.id, { status: done ? 'open' : 'done' }),
+            done ? 'No se pudo desmarcar.' : 'No se pudo marcar como hecha.',
+          )
+        }
         className="nv-check"
       />
       <label
@@ -198,9 +211,10 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
         <button
           type="button"
           disabled={busy}
-          onClick={() => act(() => api.unfocus(task.id))}
+          onClick={() => act(() => api.unfocus(task.id), 'No se pudo sacar del foco.')}
+          title="La saca del foco de hoy; sigue esperando en «Tareas»"
           className="nv-btn nv-btn-ghost nv-btn-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-          aria-label={`Sacar «${task.title}» del foco de hoy`}
+          aria-label={`Hoy no: sacar «${task.title}» del foco`}
         >
           Hoy no
         </button>
@@ -222,7 +236,7 @@ function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () =
     e.preventDefault();
     const value = title.trim();
     if (!value) return;
-    if (await run(() => api.createTask(value, true), 'No se pudo añadir.')) {
+    if (await run(() => api.createTask(value, true), 'No se pudo añadir al foco.')) {
       setTitle('');
       onAdded();
     }

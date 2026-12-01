@@ -60,7 +60,7 @@ export function Notes({ version }: { version: number }) {
       <section aria-label="Ideas" className="min-w-0 lg:col-span-8">
         {notes && error && (
           <p className="nv-alert mb-4" role="alert">
-            No se pudo actualizar la lista. {error}
+            No se pudo actualizar. {error} Lo que ves puede estar desfasado.
           </p>
         )}
         {notes === null && error ? (

@@ -11,13 +11,15 @@ export class ApiFailure extends Error {
 const TIMEOUT_MS = 15_000;
 const NOVA_TIMEOUT_MS = 45_000;
 
+const DOWN = 'El servidor de NovaTasks no responde.';
+const SLOW = 'El servidor de NovaTasks tarda demasiado en responder.';
 const STATUS_MESSAGE: Record<number, string> = {
-  404: 'Ya no existe: puede que la hayas cambiado en otra pestaña.',
+  404: 'Ya no existe; puede que lo cambiaras en otra pestaña.',
   413: 'Es demasiado largo para guardarlo de una vez.',
-  429: 'Demasiadas peticiones seguidas. Espera un momento.',
-  502: 'El servidor de NovaTasks no responde.',
-  503: 'El servidor de NovaTasks no responde.',
-  504: 'El servidor de NovaTasks tarda demasiado.',
+  429: 'Demasiadas peticiones seguidas.',
+  502: DOWN,
+  503: DOWN,
+  504: SLOW,
 };
 
 async function request<T>(method: string, url: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
@@ -33,11 +35,7 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
     const timeout = err instanceof DOMException && err.name === 'TimeoutError';
     throw new ApiFailure({
       error: timeout ? 'TIMEOUT' : 'NETWORK',
-      message: timeout
-        ? 'El servidor tarda demasiado en responder.'
-        : navigator.onLine
-          ? 'No llego al servidor de NovaTasks.'
-          : 'Sin conexión a internet.',
+      message: timeout ? SLOW : navigator.onLine ? DOWN : 'No tienes conexión a internet.',
     });
   }
   if (res.status === 204) return undefined as T;
@@ -50,7 +48,7 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
       {
         ...api,
         error: api?.error ?? `HTTP_${res.status}`,
-        message: api?.message ?? STATUS_MESSAGE[res.status] ?? 'Algo ha fallado en el servidor.',
+        message: api?.message ?? STATUS_MESSAGE[res.status] ?? 'Ha fallado algo en el servidor.',
       },
       res.status,
     );
@@ -58,10 +56,22 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
   return data as T;
 }
 
-/** Mensaje para mostrar a partir de cualquier error. */
-export function errorText(err: unknown, fallback = 'Algo ha fallado.'): string {
-  const msg = err instanceof ApiFailure ? err.message : fallback;
-  return /[.!?…]$/.test(msg) ? msg : `${msg}.`;
+const sentence = (s: string) => (/[.!?…»]$/.test(s) ? s : `${s}.`);
+
+/** ¿Merece la pena reintentar tal cual? (red, servidor caído o saturado; no un dato rechazado). */
+export function isTransient(err: unknown): boolean {
+  return !(err instanceof ApiFailure) || err.status === 0 || err.status === 429 || err.status >= 500;
+}
+
+/**
+ * Mensaje de error completo: qué no se hizo, por qué y qué hacer.
+ * «No se pudo pasar a hoy. El foco de hoy está lleno: saca una con «Hoy no» y vuelve a probar.»
+ * «No se pudo soltar. El servidor de NovaTasks no responde. Vuelve a probar en un momento.»
+ */
+export function errorText(err: unknown, action?: string, { retryHint = true } = {}): string {
+  const reason = err instanceof ApiFailure ? sentence(err.message) : 'Ha fallado algo inesperado.';
+  const retry = action && retryHint && isTransient(err) ? 'Vuelve a probar en un momento.' : '';
+  return [action, reason, retry].filter(Boolean).join(' ');
 }
 
 export const api = {

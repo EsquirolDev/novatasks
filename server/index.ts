@@ -32,11 +32,11 @@ app.setErrorHandler((err, _req, reply) => {
   const status = (err as { statusCode?: number }).statusCode ?? 500;
   if (status >= 400 && status < 500) {
     const message =
-      status === 413 ? 'Es demasiado largo para guardarlo de una vez' : 'La petición no es válida';
+      status === 413 ? 'Es demasiado largo para guardarlo de una vez' : 'El servidor no ha entendido la petición';
     return reply.code(status).send({ error: 'BAD_REQUEST', message });
   }
   app.log.error(err);
-  return reply.code(500).send({ error: 'INTERNAL', message: 'Algo ha fallado en el servidor' });
+  return reply.code(500).send({ error: 'INTERNAL', message: 'Ha fallado algo en el servidor' });
 });
 
 await app.register(routes);

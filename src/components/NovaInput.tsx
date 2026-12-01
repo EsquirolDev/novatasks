@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LIMITS, type CaptureResult } from '../../shared/types';
-import { api, errorText } from '../api';
+import { api, errorText, isTransient } from '../api';
 import { Icon } from './Icon';
 
-const FEEDBACK: Record<CaptureResult['kind'], string> = {
-  task: 'Guardado como tarea. La tienes en «Tareas».',
-  note: 'Aparcado como idea en «Aparcamiento».',
-  project_update: 'Punto de guardado actualizado.',
-};
+function feedbackFor(res: CaptureResult): string {
+  switch (res.kind) {
+    case 'task':
+      return 'Guardado como tarea. La tienes en «Tareas».';
+    case 'note':
+      return 'Aparcado como idea. La tienes en «Aparcamiento».';
+    case 'project_update':
+      return `Punto de guardado de «${res.item.title}» actualizado.`;
+  }
+}
 
 type Feedback = { ok: boolean; text: string; n: number };
 
@@ -45,13 +50,14 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
     setFeedback(null);
     try {
       const res = await api.capture(value);
-      setFeedback({ ok: true, text: FEEDBACK[res.kind], n: Date.now() });
+      setFeedback({ ok: true, text: feedbackFor(res), n: Date.now() });
       // Solo se borra si no has seguido escribiendo mientras Nova pensaba.
       setText((current) => (current.trim() === value ? '' : current));
       onCaptured();
     } catch (err) {
       // El texto se queda en la barra: no se pierde nada, basta con volver a pulsar Enter.
-      setFeedback({ ok: false, text: `${errorText(err, 'No se pudo guardar.')} Tu texto sigue aquí: vuelve a probar.`, n: Date.now() });
+      const retry = isTransient(err) ? ' Tu texto sigue aquí: pulsa Enter para reintentar.' : '';
+      setFeedback({ ok: false, text: errorText(err, 'No se pudo guardar.', { retryHint: false }) + retry, n: Date.now() });
     } finally {
       sending.current = false;
       setBusy(false);
@@ -76,9 +82,12 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
           dir="auto"
           enterKeyHint="send"
           aria-describedby="nova-feedback"
+          aria-keyshortcuts="/"
           className="nv-input h-12 text-[17px]"
         />
-        <kbd className="nv-kbd max-sm:hidden" aria-label="Atajo: barra">/</kbd>
+        <kbd className="nv-kbd max-sm:hidden" aria-hidden title="Pulsa / desde cualquier sitio para escribir aquí">
+          /
+        </kbd>
         <button type="submit" disabled={!text.trim() || busy} className="nv-btn nv-btn-secondary nv-btn-sm" aria-label="Guardar con Nova">
           <Icon name="enter" />
           <span className="max-sm:hidden">{busy ? 'Guardando…' : 'Guardar'}</span>

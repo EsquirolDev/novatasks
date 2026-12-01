@@ -13,7 +13,7 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
   const { run, busy, error } = useAction();
 
   async function remove() {
-    if (await run(() => api.deleteNote(note.id), 'No se pudo eliminar.')) onChange();
+    if (await run(() => api.deleteNote(note.id), 'No se pudo eliminar la idea.')) onChange();
     else setMode('view');
   }
 
@@ -50,7 +50,7 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
             <div className="mt-3 flex flex-wrap items-center gap-2" role="alert">
               <span className="text-sm text-ink-muted">¿Eliminar esta idea? No se puede deshacer.</span>
               <button type="button" onClick={remove} disabled={busy} className="nv-btn nv-btn-danger nv-btn-sm">
-                {busy ? 'Eliminando…' : 'Eliminar'}
+                {busy ? 'Eliminando…' : 'Eliminar idea'}
               </button>
               <button type="button" onClick={() => setMode('view')} className="nv-btn nv-btn-ghost nv-btn-sm" autoFocus>
                 Cancelar
@@ -74,10 +74,10 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
               onClick={() => setMode('nova')}
               className="nv-btn nv-btn-secondary nv-btn-sm"
               aria-label="Convertir en tarea con Nova"
-              title="Hablar con Nova para convertirla en tarea"
+              title="Nova te propone una tarea a partir de esta idea"
             >
               <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
-              <span className="max-sm:hidden">A tarea</span>
+              <span className="max-sm:hidden">Convertir en tarea</span>
             </button>
             <button type="button" onClick={() => setMode('edit')} className="nv-btn nv-btn-ghost nv-btn-icon" aria-label="Editar idea" title="Editar">
               <Icon name="pencil" size={15} />
@@ -101,7 +101,7 @@ function EditNote({ note, onCancel, onSaved }: { note: Note; onCancel: () => voi
     e.preventDefault();
     if (!content.trim()) return setError('La idea no puede quedar vacía.');
     const patch = { title: title.trim() || null, content: content.trim() };
-    if (await run(() => api.updateNote(note.id, patch), 'No se pudo guardar.')) onSaved();
+    if (await run(() => api.updateNote(note.id, patch), 'No se pudo guardar la idea.')) onSaved();
   }
 
   return (
@@ -126,8 +126,12 @@ function EditNote({ note, onCancel, onSaved }: { note: Note; onCancel: () => voi
         maxLength={LIMITS.text}
         dir="auto"
         aria-label="Contenido de la idea"
+        aria-describedby={`note-${note.id}-hint`}
         className="nv-textarea"
       />
+      <p id={`note-${note.id}-hint`} className="nv-meta">
+        Ctrl + Enter para guardar, Esc para cancelar
+      </p>
       {error && (
         <p className="nv-alert" role="alert">
           {error}
@@ -174,7 +178,7 @@ function NovaChat({ note, onClose, onCreated }: { note: Note; onClose: () => voi
       setMessages([...history, { role: 'nova', text: res.reply }]);
       if (res.task_title) setTitle(res.task_title.slice(0, LIMITS.title));
     } catch (err) {
-      if (alive.current) setError(errorText(err, 'Nova no responde. Vuelve a probar.'));
+      if (alive.current) setError(errorText(err, 'Nova no ha podido responder.', { retryHint: false }));
     } finally {
       if (alive.current) setThinking(false);
     }
@@ -206,7 +210,7 @@ function NovaChat({ note, onClose, onCreated }: { note: Note; onClose: () => voi
       'No se pudo crear la tarea.',
     );
     if (ok && alive.current) {
-      setCreated(focus ? 'Tarea creada y metida en «Hoy».' : 'Tarea creada. La tienes en «Tareas».');
+      setCreated(focus ? 'Tarea creada y en el foco de hoy.' : 'Tarea creada. La tienes en «Tareas».');
     }
   }
 
@@ -267,7 +271,7 @@ function NovaChat({ note, onClose, onCreated }: { note: Note; onClose: () => voi
             id={`task-title-${note.id}`}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Escribe la tarea o pídesela a Nova"
+            placeholder="Escríbela tú o pídesela a Nova abajo"
             maxLength={LIMITS.title}
             dir="auto"
             className="nv-textfield mt-1.5"
@@ -288,11 +292,11 @@ function NovaChat({ note, onClose, onCreated }: { note: Note; onClose: () => voi
               onClick={() => create(true)}
               className="nv-btn nv-btn-secondary nv-btn-sm"
             >
-              Crear y meter en Hoy
+              Crear para hoy
             </button>
             <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-ink-muted">
               <input type="checkbox" checked={keepNote} onChange={(e) => setKeepNote(e.target.checked)} className="nv-check" />
-              Mantener la idea aparcada
+              Conservar la idea en el aparcamiento
             </label>
           </div>
         </div>

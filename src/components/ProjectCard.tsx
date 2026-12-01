@@ -9,7 +9,7 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
   const { run, busy, error } = useAction();
 
   async function pause() {
-    if (await run(() => api.updateProject(project.id, { status: 'paused' }), 'No se pudo pausar.')) onChange();
+    if (await run(() => api.updateProject(project.id, { status: 'paused' }), 'No se pudo pausar el proyecto.')) onChange();
   }
 
   return (
@@ -24,6 +24,7 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
           disabled={busy}
           className="nv-btn nv-btn-ghost nv-btn-sm -mt-1 -mr-3"
           aria-label={`Pausar «${project.title}»`}
+          title="Deja libre su hueco. Su punto de guardado se conserva"
         >
           <Icon name="pause" size={14} />
           Pausar
@@ -50,7 +51,7 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
         )}
       </dl>
 
-      <p className="nv-meta mt-4">Guardado {ago(project.updated_at)}</p>
+      <p className="nv-meta mt-4">Actualizado {ago(project.updated_at)}</p>
       {error && (
         <p className="nv-alert mt-2" role="alert">
           {error}
@@ -71,7 +72,7 @@ export function EmptySlot({ slot, onCreated }: { slot: number; onCreated: () => 
     const value = title.trim();
     if (!value) return;
     // Si otra pestaña ocupó el hueco, el 409 lo explica y al recargar desaparece.
-    if (await run(() => api.createProject(value), 'No se pudo activar.')) {
+    if (await run(() => api.createProject(value), 'No se pudo activar el proyecto.')) {
       setTitle('');
       onCreated();
     }
@@ -79,17 +80,18 @@ export function EmptySlot({ slot, onCreated }: { slot: number; onCreated: () => 
 
   return (
     <form onSubmit={submit} className="py-6 first:pt-4 last:pb-0" aria-busy={busy || undefined}>
-      <label htmlFor={id} className="nv-item-title block text-ink-muted">
-        Hueco libre
-      </label>
-      <p className="mt-1 text-ink-subtle">Dos proyectos a la vez como mucho. Este está libre.</p>
+      <p className="nv-item-title text-ink-muted">Hueco libre</p>
+      <p className="mt-1 text-ink-subtle">Dos proyectos a la vez como mucho. Escribe uno para ocupar este hueco.</p>
       <div className="nv-field mt-4">
+        <label htmlFor={id} className="sr-only">
+          Activar un proyecto nuevo
+        </label>
         <Icon name="plus" className="flex-none text-ink-subtle" />
         <input
           id={id}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Activar un proyecto"
+          placeholder="Nombre del proyecto"
           maxLength={LIMITS.title}
           dir="auto"
           enterKeyHint="done"

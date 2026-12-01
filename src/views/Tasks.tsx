@@ -17,7 +17,7 @@ export function Tasks({ version }: { version: number }) {
         <div className="lg:sticky lg:top-24">
           <h1 className="nv-page-title">Tareas</h1>
           <p className="nv-lead mt-3">
-            Lo que le dices a Nova que es una tarea espera aquí, sin fecha. Pasa a «Hoy» solo lo que vayas a hacer hoy.
+            Aquí esperan tus tareas, sin fecha ni prisa. Pulsa «Para hoy» solo en lo que vayas a hacer hoy.
           </p>
           <AddTask onAdded={load} />
         </div>
@@ -36,7 +36,7 @@ export function Tasks({ version }: { version: number }) {
         </div>
         {tasks && loadError && (
           <p className="nv-alert mb-4" role="alert">
-            No se pudo actualizar la lista. {loadError}
+            No se pudo actualizar. {loadError} Lo que ves puede estar desfasado.
           </p>
         )}
         {tasks === null ? (
@@ -52,7 +52,9 @@ export function Tasks({ version }: { version: number }) {
         ) : tasks.length === 0 ? (
           <div className="rounded-[var(--radius-panel)] bg-sunken px-6 py-10 sm:px-8">
             <p className="nv-item-title">Nada pendiente.</p>
-            <p className="mt-1 text-ink-muted">Escribe «tarea: …» en la barra de Nova, o cuéntaselo y ella decide.</p>
+            <p className="mt-1 text-ink-muted">
+              Añade una aquí al lado, escribe «tarea: …» en la barra de Nova o cuéntaselo sin más y ella decide.
+            </p>
           </div>
         ) : (
           <ul className="divide-y divide-line border-y border-line-strong">
@@ -72,9 +74,9 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
   const { run, busy, error } = useAction();
   const id = `pending-${task.id}`;
 
-  async function act(fn: () => Promise<unknown>) {
+  async function act(fn: () => Promise<unknown>, action: string) {
     // Si falla, se recarga igualmente: la tarea pudo cambiar en otra pestaña.
-    await run(fn, 'No se pudo guardar.');
+    await run(fn, action);
     onChange();
   }
 
@@ -83,7 +85,7 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
     if (!editing) return; // Enter y blur llegan los dos: solo cuenta el primero.
     const next = title.trim();
     setEditing(false);
-    if (next && next !== task.title) act(() => api.updateTask(task.id, { title: next }));
+    if (next && next !== task.title) act(() => api.updateTask(task.id, { title: next }), 'No se pudo cambiar el título.');
     else setTitle(task.title);
   }
 
@@ -94,7 +96,7 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
         type="checkbox"
         checked={false}
         disabled={busy}
-        onChange={() => act(() => api.updateTask(task.id, { status: 'done' }))}
+        onChange={() => act(() => api.updateTask(task.id, { status: 'done' }), 'No se pudo marcar como hecha.')}
         className="nv-check"
         aria-label={`Marcar «${task.title}» como hecha`}
       />
@@ -115,8 +117,12 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
             dir="auto"
             enterKeyHint="done"
             aria-label="Título de la tarea"
+            aria-describedby={`${id}-hint`}
             className="nv-textfield"
           />
+          <p id={`${id}-hint`} className="nv-meta mt-1">
+            Enter para guardar, Esc para cancelar
+          </p>
         </form>
       ) : (
         <div className="min-w-0 flex-1">
@@ -130,12 +136,12 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => act(() => api.focus(task.id))}
+          onClick={() => act(() => api.focus(task.id), 'No se pudo pasar a hoy.')}
           className="nv-btn nv-btn-ghost nv-btn-sm text-ink"
-          aria-label={`Meter «${task.title}» en el foco de hoy`}
+          aria-label={`Para hoy: meter «${task.title}» en el foco de hoy`}
         >
           <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
-          A hoy
+          Para hoy
         </button>
         <span className="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           <button
@@ -151,10 +157,10 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => act(() => api.updateTask(task.id, { status: 'dropped' }))}
+            onClick={() => act(() => api.updateTask(task.id, { status: 'dropped' }), 'No se pudo soltar.')}
             className="nv-btn nv-btn-ghost nv-btn-sm"
-            aria-label={`Soltar «${task.title}» sin culpa`}
-            title="Soltar: deja de aparecer, sin culpa"
+            aria-label={`Soltar «${task.title}»: deja de aparecer, sin culpa`}
+            title="Deja de aparecer, sin culpa. No cuenta como fallo"
           >
             Soltar
           </button>
@@ -177,7 +183,7 @@ function AddTask({ onAdded }: { onAdded: () => void }) {
     e.preventDefault();
     const value = title.trim();
     if (!value) return;
-    if (await run(() => api.createTask(value, false), 'No se pudo añadir.')) {
+    if (await run(() => api.createTask(value, false), 'No se pudo añadir la tarea.')) {
       setTitle('');
       onAdded();
     }

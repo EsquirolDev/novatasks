@@ -39,7 +39,7 @@ type ProjectPatch = Partial<Pick<Project, 'title' | 'status' | 'save_point' | 'n
 
 export const updateProject = db.transaction((id: number, patch: ProjectPatch): Project => {
   const current = getProject(id);
-  if (!current) throw new DomainError('NOT_FOUND', 'Proyecto no encontrado', 404);
+  if (!current) throw new DomainError('NOT_FOUND', 'Este proyecto ya no existe', 404);
 
   const next = { ...current, ...stripUndefined(patch) };
   withActiveLimit(() =>
@@ -69,7 +69,7 @@ function withActiveLimit<T>(fn: () => T): T {
     if (err instanceof Error && err.message.includes('MAX_ACTIVE_PROJECTS')) {
       throw new DomainError(
         'MAX_ACTIVE_PROJECTS',
-        'Ya tienes 2 proyectos activos. Pausa o cierra uno para activar otro.',
+        'Ya tienes 2 proyectos activos. Pausa uno para dejar sitio a otro',
       );
     }
     throw err;
@@ -95,7 +95,7 @@ export function createTask(input: { title: string; project_id?: number | null })
 
 export function updateTask(id: number, patch: Partial<Pick<Task, 'title' | 'status' | 'project_id'>>): Task {
   const current = getTask(id);
-  if (!current) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  if (!current) throw new DomainError('NOT_FOUND', 'Esta tarea ya no existe', 404);
   const next = { ...current, ...stripUndefined(patch) };
   if (!next.title?.trim()) throw new DomainError('EMPTY', 'La tarea necesita un título', 400);
   const completedAt =
@@ -131,20 +131,20 @@ export function getFocus(date: string): Task[] {
 /** Mete una tarea en el foco del día, en el primer hueco libre (1..5). */
 export const addToFocus = db.transaction((id: number, date: string): Task => {
   const task = getTask(id);
-  if (!task) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  if (!task) throw new DomainError('NOT_FOUND', 'Esta tarea ya no existe', 404);
   if (task.focus_date === date) return task;
 
   const used = new Set(getFocus(date).map((t) => t.focus_rank));
   const free = [1, 2, 3, 4, 5].find((r) => !used.has(r));
   if (!free) {
-    throw new DomainError('FOCUS_FULL', `El foco de hoy ya tiene ${MAX_FOCUS_TASKS} tareas. Saca una antes.`);
+    throw new DomainError('FOCUS_FULL', `El foco de hoy está lleno (${MAX_FOCUS_TASKS} tareas): saca una con «Hoy no» y vuelve a probar`);
   }
   db.prepare('UPDATE tasks SET focus_date = ?, focus_rank = ? WHERE id = ?').run(date, free, id);
   return getTask(id)!;
 });
 
 export function removeFromFocus(id: number): Task {
-  if (!getTask(id)) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  if (!getTask(id)) throw new DomainError('NOT_FOUND', 'Esta tarea ya no existe', 404);
   db.prepare('UPDATE tasks SET focus_date = NULL, focus_rank = NULL WHERE id = ?').run(id);
   return getTask(id)!;
 }
@@ -173,7 +173,7 @@ export function getNote(id: number): Note | undefined {
 
 export function updateNote(id: number, patch: { title?: string | null; content?: string }): Note {
   const current = getNote(id);
-  if (!current) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+  if (!current) throw new DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
   const next = { ...current, ...stripUndefined(patch) };
   if (!next.content?.trim()) throw new DomainError('EMPTY', 'La idea no puede quedar vacía', 400);
   db.prepare('UPDATE notes SET title = ?, content = ? WHERE id = ?').run(next.title?.trim() || null, next.content.trim(), id);
@@ -182,14 +182,14 @@ export function updateNote(id: number, patch: { title?: string | null; content?:
 
 export function deleteNote(id: number): void {
   const { changes } = db.prepare('DELETE FROM notes WHERE id = ?').run(id);
-  if (!changes) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+  if (!changes) throw new DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
 }
 
 /** Convierte una idea en tarea (opcionalmente en el foco de hoy). Todo o nada. */
 export const noteToTask = db.transaction(
   (id: number, input: { title: string; focus: boolean; keep_note: boolean }, date: string): Task => {
     const note = getNote(id);
-    if (!note) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+    if (!note) throw new DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
     const data = { title: input.title.trim(), project_id: note.project_id };
     const task = input.focus ? createFocusTask(data, date) : createTask(data);
     if (!input.keep_note) deleteNote(id);
