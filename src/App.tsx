@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Icon } from './components/Icon';
 import { NovaInput } from './components/NovaInput';
 import { Notes } from './views/Notes';
 import { Today } from './views/Today';
 
 type View = 'today' | 'notes';
+type Theme = 'dark' | 'light';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'today', label: 'Hoy' },
@@ -16,32 +18,106 @@ export default function App() {
   const [version, setVersion] = useState(0);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-5 py-8 sm:px-8">
-      <header className="mb-8 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-medium text-zinc-300">
-          <img src="/nova.svg" alt="" className="size-5" />
-          NovaTasks
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1120px] items-center gap-4 px-4 sm:gap-6 sm:px-8 lg:px-12">
+          <Wordmark />
+          <nav aria-label="Vistas" className="flex gap-1">
+            {NAV.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setView(n.id)}
+                aria-current={view === n.id ? 'page' : undefined}
+                className="nv-tab"
+              >
+                {n.label}
+              </button>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2 sm:gap-4">
+            <Status />
+            <ThemeToggle />
+          </div>
         </div>
-        <nav className="flex gap-1 rounded-lg bg-zinc-900 p-1 text-sm">
-          {NAV.map((n) => (
-            <button
-              key={n.id}
-              onClick={() => setView(n.id)}
-              className={`rounded-md px-3 py-1 transition-colors ${
-                view === n.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              {n.label}
-            </button>
-          ))}
-        </nav>
       </header>
 
-      <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
-
-      <main className="mt-10 flex-1">
-        {view === 'today' ? <Today version={version} /> : <Notes version={version} />}
-      </main>
+      <div className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:px-12">
+        <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
+        <main className="mt-12 sm:mt-16">
+          {view === 'today' ? <Today key="today" version={version} /> : <Notes key="notes" version={version} />}
+        </main>
+      </div>
     </div>
+  );
+}
+
+function Wordmark() {
+  return (
+    <a href="/" className="nv-focusable flex items-baseline gap-2 rounded-xs" aria-label="NovaTasks, inicio">
+      <span className="flex items-center gap-[3px] font-display text-[22px] leading-none font-bold tracking-[-0.03em]">
+        nova
+        <span className="mt-[7px] inline-block size-[7px] rounded-[1px] bg-nova" />
+      </span>
+      <span className="font-mono text-[13px] text-ink-muted max-sm:hidden">tasks</span>
+    </a>
+  );
+}
+
+/** Punto + palabra en mono: la API está viva o no. */
+function Status() {
+  const [online, setOnline] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const ping = () =>
+      fetch('/api/health')
+        .then((r) => alive && setOnline(r.ok))
+        .catch(() => alive && setOnline(false));
+    ping();
+    const id = setInterval(ping, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  if (online === null) return null;
+  return (
+    <span
+      className={`nv-data flex items-center gap-2 ${online ? 'text-signal' : 'text-danger'}`}
+      role="status"
+      title={online ? 'La API de NovaTasks responde' : 'La API no responde: revisa el servicio novatasks'}
+    >
+      <span className={`nv-dot ${online ? 'nv-dot-live' : ''}`} />
+      <span className="max-sm:sr-only">{online ? 'en línea' : 'sin conexión'}</span>
+    </span>
+  );
+}
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme as Theme) ?? 'dark');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0f11' : '#f6f6f3');
+    try {
+      localStorage.setItem('nova-theme', theme);
+    } catch {
+      /* sin almacenamiento: el tema dura la sesión */
+    }
+  }, [theme]);
+
+  const next = theme === 'dark' ? 'light' : 'dark';
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      className="nv-btn nv-btn-ghost nv-btn-icon"
+      aria-label={next === 'light' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      title={next === 'light' ? 'Tema claro' : 'Tema oscuro'}
+    >
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+    </button>
   );
 }

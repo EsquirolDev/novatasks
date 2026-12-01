@@ -1,0 +1,93 @@
+/* Nova: copia de Portafolio/diseno/sistema-nova/tokens.css (generado desde tokens.json).
+   No editar aquí: los cambios van al sistema y se vuelven a copiar. */
+/* Nova — generated from tokens.json */
+:root, [data-theme="light"] {
+  --surface: #f6f6f3;
+  --surface-raised: #ffffff;
+  --surface-sunken: #ecece7;
+  --line: #dcdcd5;
+  --line-strong: #85857d;
+  --ink: #141518;
+  --ink-muted: #52545b;
+  --ink-subtle: #67696f;
+  --nova: #d63f0c;
+  --nova-soft: #fde9df;
+  --on-nova: #ffffff;
+  --nova-ink: #b3340a;
+  --signal: #3f6b06;
+  --signal-soft: #e9f5d3;
+  --success: #17663a;
+  --success-soft: #dff2e6;
+  --warning: #8a5300;
+  --warning-soft: #fbefd7;
+  --danger: #b4232c;
+  --danger-soft: #fbe3e3;
+  --info: #1f5fae;
+  --info-soft: #e2ecf9;
+  --focus: var(--nova);
+  --shadow-sm: 0 1px 2px rgba(20,21,24,0.06);
+  --shadow-md: 0 4px 16px rgba(20,21,24,0.08), 0 1px 2px rgba(20,21,24,0.06);
+  --shadow-lg: 0 16px 48px rgba(20,21,24,0.14);
+}
+[data-theme="dark"] {
+  --surface: #0e0f11;
+  --surface-raised: #17181b;
+  --surface-sunken: #08090a;
+  --line: #2a2c31;
+  --line-strong: #62656d;
+  --ink: #eeeeea;
+  --ink-muted: #a6a8ae;
+  --ink-subtle: #8d9096;
+  --nova: #ff7240;
+  --nova-soft: #3a1a0e;
+  --on-nova: #170700;
+  --nova-ink: #ff8a5c;
+  --signal: #a6e33a;
+  --signal-soft: #1f2b0c;
+  --success: #4cc982;
+  --success-soft: #0f2a1b;
+  --warning: #f0b24a;
+  --warning-soft: #2e2210;
+  --danger: #ff6b70;
+  --danger-soft: #331416;
+  --info: #6aa8ff;
+  --info-soft: #11203a;
+  --focus: var(--nova);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.5);
+  --shadow-md: 0 6px 20px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04);
+  --shadow-lg: 0 20px 56px rgba(0,0,0,0.7);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --font-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.display-xl { font-family: var(--font-display); font-size: 64px; line-height: 64px; font-weight: 700; letter-spacing: -0.03em; }
+.display-l { font-family: var(--font-display); font-size: 48px; line-height: 52px; font-weight: 700; letter-spacing: -0.025em; }
+.h1 { font-family: var(--font-display); font-size: 36px; line-height: 40px; font-weight: 650; letter-spacing: -0.02em; }
+.h2 { font-family: var(--font-display); font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -0.015em; }
+.h3 { font-family: var(--font-display); font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.body-l { font-family: var(--font-sans); font-size: 18px; line-height: 28px; font-weight: 400; }
+.body { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 400; }
+.body-s { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.ui { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 550; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; }
+.code { font-family: var(--font-mono); font-size: 14px; line-height: 20px; font-weight: 400; }
+.data { font-family: var(--font-mono); font-size: 13px; line-height: 16px; font-weight: 500; }
