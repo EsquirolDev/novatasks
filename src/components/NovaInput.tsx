@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { CaptureResult } from '../../shared/types';
-import { api } from '../api';
+import { LIMITS, type CaptureResult } from '../../shared/types';
+import { api, errorText } from '../api';
 import { Icon } from './Icon';
 
 const FEEDBACK: Record<CaptureResult['kind'], string> = {
@@ -14,6 +14,7 @@ type Feedback = { ok: boolean; text: string; n: number };
 export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -37,17 +38,22 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!text.trim() || busy) return;
+    const value = text.trim();
+    if (!value || sending.current) return;
+    sending.current = true;
     setBusy(true);
+    setFeedback(null);
     try {
-      const res = await api.capture(text);
+      const res = await api.capture(value);
       setFeedback({ ok: true, text: FEEDBACK[res.kind], n: Date.now() });
-      setText('');
+      // Solo se borra si no has seguido escribiendo mientras Nova pensaba.
+      setText((current) => (current.trim() === value ? '' : current));
       onCaptured();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'No se pudo guardar';
-      setFeedback({ ok: false, text: `${msg}. Revisa la conexión y vuelve a probar.`, n: Date.now() });
+      // El texto se queda en la barra: no se pierde nada, basta con volver a pulsar Enter.
+      setFeedback({ ok: false, text: `${errorText(err, 'No se pudo guardar.')} Tu texto sigue aquí: vuelve a probar.`, n: Date.now() });
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -66,6 +72,10 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Una idea, una tarea o dónde lo dejaste"
+          maxLength={LIMITS.text}
+          dir="auto"
+          enterKeyHint="send"
+          aria-describedby="nova-feedback"
           className="nv-input h-12 text-[17px]"
         />
         <kbd className="nv-kbd max-sm:hidden" aria-label="Atajo: barra">/</kbd>
@@ -75,7 +85,8 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
         </button>
       </div>
 
-      <div className="mt-2 min-h-5 pl-1" aria-live="polite">
+      <div id="nova-feedback" className="mt-2 min-h-5 pl-1" aria-live="polite">
+        {busy && !feedback && <p className="nv-meta">Nova está decidiendo dónde va…</p>}
         {feedback && (
           <p key={feedback.n} className={`nv-flash ${feedback.ok ? 'nv-ok' : 'nv-alert'}`}>
             {feedback.text}

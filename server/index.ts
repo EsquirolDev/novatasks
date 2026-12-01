@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ZodError } from 'zod';
 
 try {
   process.loadEnvFile();
@@ -13,7 +14,7 @@ try {
 const { DomainError, listProjects } = await import('./repo');
 const { routes } = await import('./routes');
 
-const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 256 * 1024 });
 
 app.setErrorHandler((err, _req, reply) => {
   if (err instanceof DomainError) {
@@ -23,8 +24,19 @@ app.setErrorHandler((err, _req, reply) => {
       ...(err.code === 'MAX_ACTIVE_PROJECTS' && { active: listProjects('active') }),
     });
   }
+  // Entrada no válida: el primer problema, en castellano.
+  if (err instanceof ZodError) {
+    return reply.code(400).send({ error: 'INVALID', message: err.issues[0]?.message ?? 'Datos no válidos' });
+  }
+  // Errores de Fastify con código 4xx (JSON roto, cuerpo enorme…): no son fallos del servidor.
+  const status = (err as { statusCode?: number }).statusCode ?? 500;
+  if (status >= 400 && status < 500) {
+    const message =
+      status === 413 ? 'Es demasiado largo para guardarlo de una vez' : 'La petición no es válida';
+    return reply.code(status).send({ error: 'BAD_REQUEST', message });
+  }
   app.log.error(err);
-  return reply.code(500).send({ error: 'INTERNAL', message: 'Algo ha fallado' });
+  return reply.code(500).send({ error: 'INTERNAL', message: 'Algo ha fallado en el servidor' });
 });
 
 await app.register(routes);

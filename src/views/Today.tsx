@@ -1,28 +1,37 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { MAX_ACTIVE_PROJECTS, MAX_FOCUS_TASKS, type Task, type TodayResponse } from '../../shared/types';
-import { ApiFailure, api } from '../api';
+import { useState, type FormEvent } from 'react';
+import { LIMITS, MAX_ACTIVE_PROJECTS, MAX_FOCUS_TASKS, type Task } from '../../shared/types';
+import { api } from '../api';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { EmptySlot, ProjectCard } from '../components/ProjectCard';
+import { useAction, useLoad } from '../hooks';
 import { longDay } from '../time';
 
+/** A partir de aquí la tarea principal baja de tamaño para no ocupar media pantalla. */
+const LONG_TITLE = 60;
+
 export function Today({ version }: { version: number }) {
-  const [data, setData] = useState<TodayResponse | null>(null);
-  const load = useCallback(() => api.today().then(setData), []);
+  const { data, error, reload } = useLoad(api.today, [version]);
 
-  useEffect(() => {
-    load();
-  }, [load, version]);
+  if (!data) {
+    return error ? <LoadError what="el día" message={error} onRetry={reload} /> : <TodaySkeleton />;
+  }
 
-  if (!data) return <TodaySkeleton />;
-
+  const load = () => void reload();
   const focus = data.focus.filter((t) => t.status !== 'dropped');
   const top = focus.find((t) => t.status === 'open') ?? null;
   const doneCount = focus.filter((t) => t.status === 'done').length;
-  const freeSlots = MAX_ACTIVE_PROJECTS - data.projects.length;
+  const projects = data.projects.slice(0, MAX_ACTIVE_PROJECTS);
+  const freeSlots = Math.max(0, MAX_ACTIVE_PROJECTS - projects.length);
 
   return (
     <div className="grid gap-16 lg:grid-cols-12 lg:gap-x-16">
-      <div className="space-y-14 lg:col-span-7">
+      <div className="min-w-0 space-y-14 lg:col-span-7">
+        {error && (
+          <p className="nv-alert" role="alert">
+            No se pudo actualizar: {error.charAt(0).toLowerCase() + error.slice(1)} Lo que ves puede no estar al día.
+          </p>
+        )}
         <TopTask task={top} date={data.date} total={focus.length} done={doneCount} onChange={load} />
 
         <section aria-labelledby="focus-h">
@@ -41,21 +50,21 @@ export function Today({ version }: { version: number }) {
         </section>
       </div>
 
-      <section aria-labelledby="projects-h" className="self-start rounded-[var(--radius-panel)] bg-sunken p-6 sm:p-8 lg:col-span-5">
+      <section aria-labelledby="projects-h" className="min-w-0 self-start rounded-[var(--radius-panel)] bg-sunken p-6 sm:p-8 lg:col-span-5">
         <div className="mb-2 flex items-baseline justify-between gap-4">
           <h2 id="projects-h" className="nv-section-title">
             Proyectos activos
           </h2>
           <p className="nv-meta">
-            {data.projects.length} de {MAX_ACTIVE_PROJECTS}
+            {projects.length} de {MAX_ACTIVE_PROJECTS}
           </p>
         </div>
         <div className="divide-y divide-line">
-          {data.projects.map((p) => (
+          {projects.map((p) => (
             <ProjectCard key={p.id} project={p} onChange={load} />
           ))}
           {Array.from({ length: freeSlots }, (_, i) => (
-            <EmptySlot key={`slot-${i}`} slot={data.projects.length + i + 1} onCreated={load} />
+            <EmptySlot key={`slot-${i}`} slot={projects.length + i + 1} onCreated={load} />
           ))}
         </div>
       </section>
@@ -65,7 +74,7 @@ export function Today({ version }: { version: number }) {
 
 /** Cinco renglones, como una hoja de agenda: los que sobran se quedan en blanco. */
 function Sheet({ focus, top, onChange }: { focus: Task[]; top: Task | null; onChange: () => void }) {
-  const free = MAX_FOCUS_TASKS - focus.length;
+  const free = Math.max(0, MAX_FOCUS_TASKS - focus.length);
   return (
     <ol className="nv-sheet">
       {focus.map((t, i) => (
@@ -95,16 +104,10 @@ function TopTask({
   done: number;
   onChange: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { run, busy, error } = useAction();
 
-  async function run(fn: () => Promise<unknown>) {
-    setBusy(true);
-    try {
-      await fn();
-      onChange();
-    } finally {
-      setBusy(false);
-    }
+  async function act(fn: () => Promise<unknown>) {
+    if (await run(fn, 'No se pudo guardar.')) onChange();
   }
 
   let title: string;
@@ -127,7 +130,12 @@ function TopTask({
       <time dateTime={date} className="nv-label block text-ink-muted">
         {day.charAt(0).toUpperCase() + day.slice(1)}
       </time>
-      <h1 id="top-h" key={task?.id ?? title} className="nv-display nv-flash mt-4">
+      <h1
+        id="top-h"
+        key={task?.id ?? title}
+        dir={task ? 'auto' : undefined}
+        className={`nv-display nv-flash mt-4 ${task ? 'nv-user' : ''} ${title.length > LONG_TITLE ? 'nv-display-long' : ''}`}
+      >
         {title}
       </h1>
       <p className="nv-lead mt-4">{lede}</p>
@@ -136,21 +144,21 @@ function TopTask({
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => api.updateTask(task.id, { status: 'done' }))}
+            onClick={() => act(() => api.updateTask(task.id, { status: 'done' }))}
             className="nv-btn nv-btn-primary"
           >
             <Icon name="check" size={18} />
             Marcar como hecha
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(() => api.unfocus(task.id))}
-            className="nv-btn nv-btn-secondary"
-          >
+          <button type="button" disabled={busy} onClick={() => act(() => api.unfocus(task.id))} className="nv-btn nv-btn-secondary">
             Hoy no
           </button>
         </div>
+      )}
+      {error && (
+        <p className="nv-alert mt-3" role="alert">
+          {error}
+        </p>
       )}
     </section>
   );
@@ -159,23 +167,27 @@ function TopTask({
 function FocusItem({ n, task, current, onChange }: { n: number; task: Task; current: boolean; onChange: () => void }) {
   const done = task.status === 'done';
   const id = `task-${task.id}`;
+  const { run, busy, error } = useAction();
 
-  async function toggle() {
-    await api.updateTask(task.id, { status: done ? 'open' : 'done' });
-    onChange();
-  }
-  async function letGo() {
-    await api.unfocus(task.id);
-    onChange();
+  async function act(fn: () => Promise<unknown>) {
+    if (await run(fn, 'No se pudo guardar.')) onChange();
   }
 
   return (
-    <li className="group">
+    <li className="group flex-wrap" aria-busy={busy || undefined}>
       <span className="nv-sheet-n">{n}</span>
-      <input id={id} type="checkbox" checked={done} onChange={toggle} className="nv-check" />
+      <input
+        id={id}
+        type="checkbox"
+        checked={done}
+        disabled={busy}
+        onChange={() => act(() => api.updateTask(task.id, { status: done ? 'open' : 'done' }))}
+        className="nv-check"
+      />
       <label
         htmlFor={id}
-        className={`min-w-0 flex-1 cursor-pointer py-3 leading-6 transition-colors duration-[var(--dur-micro)] ${
+        dir="auto"
+        className={`nv-user min-w-0 flex-1 cursor-pointer py-3 leading-6 transition-colors duration-[var(--dur-micro)] ${
           done ? 'text-ink-subtle line-through decoration-line-strong' : current ? 'font-semibold text-ink' : 'text-ink'
         }`}
       >
@@ -185,12 +197,18 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
       {!done && (
         <button
           type="button"
-          onClick={letGo}
+          disabled={busy}
+          onClick={() => act(() => api.unfocus(task.id))}
           className="nv-btn nv-btn-ghost nv-btn-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           aria-label={`Sacar «${task.title}» del foco de hoy`}
         >
           Hoy no
         </button>
+      )}
+      {error && (
+        <p className="nv-alert w-full pb-3 pl-9" role="alert">
+          {error}
+        </p>
       )}
     </li>
   );
@@ -198,18 +216,15 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
 
 function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () => void }) {
   const [title, setTitle] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { run, busy, error } = useAction();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    try {
-      await api.createTask(title.trim(), true);
+    const value = title.trim();
+    if (!value) return;
+    if (await run(() => api.createTask(value, true), 'No se pudo añadir.')) {
       setTitle('');
-      setError(null);
       onAdded();
-    } catch (err) {
-      setError(err instanceof ApiFailure ? err.body.message : 'No se pudo añadir. Vuelve a probar.');
     }
   }
 
@@ -218,7 +233,7 @@ function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () =
       <span className="nv-sheet-n" aria-hidden>
         {n}
       </span>
-      <form onSubmit={submit} className="nv-field nv-field-line min-w-0 flex-1">
+      <form onSubmit={submit} className="nv-field nv-field-line min-w-0 flex-1" aria-busy={busy || undefined}>
         <Icon name="plus" size={18} className="flex-none text-ink-subtle" />
         <label htmlFor="add-focus" className="sr-only">
           Añadir al foco de hoy
@@ -227,11 +242,14 @@ function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () =
           id="add-focus"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          maxLength={LIMITS.title}
+          dir="auto"
           placeholder={left === 1 ? 'Añadir al foco: queda un renglón' : `Añadir al foco: quedan ${left} renglones`}
           autoComplete="off"
+          enterKeyHint="done"
           className="nv-input"
         />
-        {title.trim() && <kbd className="nv-kbd">↵</kbd>}
+        {title.trim() && <kbd className="nv-kbd">{busy ? '…' : '↵'}</kbd>}
       </form>
       {error && (
         <p className="nv-alert w-full pb-3 pl-9" role="alert">

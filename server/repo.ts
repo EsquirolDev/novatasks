@@ -97,6 +97,7 @@ export function updateTask(id: number, patch: Partial<Pick<Task, 'title' | 'stat
   const current = getTask(id);
   if (!current) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
   const next = { ...current, ...stripUndefined(patch) };
+  if (!next.title?.trim()) throw new DomainError('EMPTY', 'La tarea necesita un título', 400);
   const completedAt =
     next.status === 'done' ? (current.completed_at ?? nowIso()) : null;
   db.prepare('UPDATE tasks SET title = ?, status = ?, project_id = ?, completed_at = ? WHERE id = ?').run(
@@ -143,19 +144,19 @@ export const addToFocus = db.transaction((id: number, date: string): Task => {
 });
 
 export function removeFromFocus(id: number): Task {
+  if (!getTask(id)) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
   db.prepare('UPDATE tasks SET focus_date = NULL, focus_rank = NULL WHERE id = ?').run(id);
-  const task = getTask(id);
-  if (!task) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
-  return task;
+  return getTask(id)!;
 }
 
 // ─── Notas ─────────────────────────────────────────────────────────────────
 
 export function listNotes(q?: string): Note[] {
   if (!q?.trim()) return db.prepare('SELECT * FROM notes ORDER BY created_at DESC').all() as Note[];
-  const like = `%${q.trim()}%`;
+  // % y _ se buscan tal cual, no como comodines.
+  const like = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   return db
-    .prepare('SELECT * FROM notes WHERE content LIKE ? OR title LIKE ? ORDER BY created_at DESC')
+    .prepare("SELECT * FROM notes WHERE content LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' ORDER BY created_at DESC")
     .all(like, like) as Note[];
 }
 

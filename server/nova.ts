@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { LIMITS } from '../shared/types';
 import type { CaptureResult, DailyBriefing, InboxSource, NovaChatMessage, NovaChatReply, Project } from '../shared/types';
 import { today } from './db';
 import * as repo from './repo';
@@ -69,7 +70,11 @@ function classifyByPrefix(text: string, projects: Project[]): Classification | n
   if (!m) return null;
   const [, prefix, rest] = m;
   const key = prefix.trim().toLowerCase();
-  if (key === 'tarea' || key === 'todo') return { kind: 'task', title: rest.trim() };
+  if (key === 'tarea' || key === 'todo') {
+    // Una «tarea» de varios párrafos es en realidad una idea: se aparca entera.
+    const title = rest.trim();
+    return title.length <= LIMITS.title ? { kind: 'task', title } : { kind: 'note', content: title };
+  }
   const project = projects.find((p) => p.title.toLowerCase() === key);
   if (project) return { kind: 'project_update', project_id: project.id, save_point: rest.trim() };
   return null;
@@ -123,7 +128,7 @@ async function classifyWithLlm(text: string, projects: Project[]): Promise<Class
 
   const out = parsed.data;
   const title = out.title.trim();
-  if (out.kind === 'task' && title) return { kind: 'task', title };
+  if (out.kind === 'task' && title && title.length <= LIMITS.title) return { kind: 'task', title };
   if (out.kind === 'project_update' && title && projects.some((p) => p.id === out.project_id)) {
     return { kind: 'project_update', project_id: out.project_id!, save_point: title, next_step: out.next_step?.trim() || null };
   }

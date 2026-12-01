@@ -9,6 +9,13 @@ export type InboxSource = 'web' | 'discord' | 'voice' | 'api';
 export const MAX_ACTIVE_PROJECTS = 2;
 export const MAX_FOCUS_TASKS = 5;
 
+// Longitudes máximas: las comprueba la API y las respetan los campos de la web.
+export const LIMITS = {
+  title: 200, // tareas, proyectos y títulos de ideas
+  text: 5000, // capturas y contenido de ideas
+  savePoint: 1000, // punto de guardado y micro-paso
+} as const;
+
 export interface Project {
   id: number;
   title: string;

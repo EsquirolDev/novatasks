@@ -19,6 +19,23 @@ export default function App() {
   // Se incrementa tras cada captura para que la vista activa recargue.
   const [version, setVersion] = useState(0);
 
+  // Al volver a la pestaña (o tras medianoche con ella abierta) los datos pueden ser viejos:
+  // otra pestaña, Discord o la voz pudieron cambiar algo. Recarga si ha pasado un rato.
+  useEffect(() => {
+    let hiddenAt = 0;
+    function onVisibility() {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) setVersion((v) => v + 1);
+    }
+    const onOnline = () => setVersion((v) => v + 1);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-[var(--z-sticky-nav)] border-b border-line bg-surface">
@@ -79,14 +96,20 @@ function Status() {
   useEffect(() => {
     let alive = true;
     const ping = () =>
-      fetch('/api/health')
+      fetch('/api/health', { signal: AbortSignal.timeout(8000), cache: 'no-store' })
         .then((r) => alive && setOnline(r.ok))
         .catch(() => alive && setOnline(false));
+    const offline = () => setOnline(false);
     ping();
     const id = setInterval(ping, 30_000);
+    // El navegador avisa al instante al perder o recuperar la red: no hace falta esperar al siguiente ping.
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', ping);
     return () => {
       alive = false;
       clearInterval(id);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', ping);
     };
   }, []);
 
