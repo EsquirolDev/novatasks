@@ -1,0 +1,172 @@
+// Acceso a datos. SQL directo y síncrono: better-sqlite3 es rápido y simple.
+import type { InboxKind, InboxSource, Note, Project, ProjectStatus, Task, TaskStatus } from '../shared/types';
+import { MAX_FOCUS_TASKS } from '../shared/types';
+import { db, nowIso } from './db';
+
+export class DomainError extends Error {
+  constructor(public code: string, message: string, public status = 409) {
+    super(message);
+  }
+}
+
+// ─── Proyectos ─────────────────────────────────────────────────────────────
+
+export function listProjects(status?: ProjectStatus): Project[] {
+  return status
+    ? (db.prepare('SELECT * FROM projects WHERE status = ? ORDER BY updated_at DESC').all(status) as Project[])
+    : (db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all() as Project[]);
+}
+
+export function getProject(id: number): Project | undefined {
+  return db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Project | undefined;
+}
+
+export function createProject(input: {
+  title: string;
+  status?: ProjectStatus;
+  save_point?: string | null;
+  next_step?: string | null;
+}): Project {
+  return withActiveLimit(() => {
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO projects (title, status, save_point, next_step) VALUES (?, ?, ?, ?)')
+      .run(input.title, input.status ?? 'paused', input.save_point ?? null, input.next_step ?? null);
+    return getProject(Number(lastInsertRowid))!;
+  });
+}
+
+type ProjectPatch = Partial<Pick<Project, 'title' | 'status' | 'save_point' | 'next_step'>>;
+
+export const updateProject = db.transaction((id: number, patch: ProjectPatch): Project => {
+  const current = getProject(id);
+  if (!current) throw new DomainError('NOT_FOUND', 'Proyecto no encontrado', 404);
+
+  const next = { ...current, ...stripUndefined(patch) };
+  withActiveLimit(() =>
+    db
+      .prepare(
+        'UPDATE projects SET title = ?, status = ?, save_point = ?, next_step = ?, updated_at = ? WHERE id = ?',
+      )
+      .run(next.title, next.status, next.save_point, next.next_step, nowIso(), id),
+  );
+
+  // Cada nuevo punto de guardado queda en el historial.
+  if (patch.save_point && patch.save_point !== current.save_point) {
+    db.prepare('INSERT INTO project_log (project_id, save_point, next_step) VALUES (?, ?, ?)').run(
+      id,
+      patch.save_point,
+      next.next_step,
+    );
+  }
+  return getProject(id)!;
+});
+
+/** Traduce el RAISE del trigger a un error de dominio con los activos actuales. */
+function withActiveLimit<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('MAX_ACTIVE_PROJECTS')) {
+      throw new DomainError(
+        'MAX_ACTIVE_PROJECTS',
+        'Ya tienes 2 proyectos activos. Pausa o cierra uno para activar otro.',
+      );
+    }
+    throw err;
+  }
+}
+
+// ─── Tareas ────────────────────────────────────────────────────────────────
+
+export function listTasks(status: TaskStatus = 'open'): Task[] {
+  return db.prepare('SELECT * FROM tasks WHERE status = ? ORDER BY created_at DESC').all(status) as Task[];
+}
+
+export function getTask(id: number): Task | undefined {
+  return db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Task | undefined;
+}
+
+export function createTask(input: { title: string; project_id?: number | null }): Task {
+  const { lastInsertRowid } = db
+    .prepare('INSERT INTO tasks (title, project_id) VALUES (?, ?)')
+    .run(input.title, input.project_id ?? null);
+  return getTask(Number(lastInsertRowid))!;
+}
+
+export function updateTask(id: number, patch: Partial<Pick<Task, 'title' | 'status' | 'project_id'>>): Task {
+  const current = getTask(id);
+  if (!current) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  const next = { ...current, ...stripUndefined(patch) };
+  const completedAt =
+    next.status === 'done' ? (current.completed_at ?? nowIso()) : null;
+  db.prepare('UPDATE tasks SET title = ?, status = ?, project_id = ?, completed_at = ? WHERE id = ?').run(
+    next.title,
+    next.status,
+    next.project_id,
+    completedAt,
+    id,
+  );
+  return getTask(id)!;
+}
+
+/** Crea la tarea y la mete en el foco de hoy en un solo paso (o nada). */
+export const createFocusTask = db.transaction(
+  (input: { title: string; project_id?: number | null }, date: string): Task => addToFocus(createTask(input).id, date),
+);
+
+export function getFocus(date: string): Task[] {
+  return db.prepare('SELECT * FROM tasks WHERE focus_date = ? ORDER BY focus_rank').all(date) as Task[];
+}
+
+/** Mete una tarea en el foco del día, en el primer hueco libre (1..5). */
+export const addToFocus = db.transaction((id: number, date: string): Task => {
+  const task = getTask(id);
+  if (!task) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  if (task.focus_date === date) return task;
+
+  const used = new Set(getFocus(date).map((t) => t.focus_rank));
+  const free = [1, 2, 3, 4, 5].find((r) => !used.has(r));
+  if (!free) {
+    throw new DomainError('FOCUS_FULL', `El foco de hoy ya tiene ${MAX_FOCUS_TASKS} tareas. Saca una antes.`);
+  }
+  db.prepare('UPDATE tasks SET focus_date = ?, focus_rank = ? WHERE id = ?').run(date, free, id);
+  return getTask(id)!;
+});
+
+export function removeFromFocus(id: number): Task {
+  db.prepare('UPDATE tasks SET focus_date = NULL, focus_rank = NULL WHERE id = ?').run(id);
+  const task = getTask(id);
+  if (!task) throw new DomainError('NOT_FOUND', 'Tarea no encontrada', 404);
+  return task;
+}
+
+// ─── Notas ─────────────────────────────────────────────────────────────────
+
+export function listNotes(q?: string): Note[] {
+  if (!q?.trim()) return db.prepare('SELECT * FROM notes ORDER BY created_at DESC').all() as Note[];
+  const like = `%${q.trim()}%`;
+  return db
+    .prepare('SELECT * FROM notes WHERE content LIKE ? OR title LIKE ? ORDER BY created_at DESC')
+    .all(like, like) as Note[];
+}
+
+export function createNote(input: { content: string; title?: string | null; project_id?: number | null }): Note {
+  const { lastInsertRowid } = db
+    .prepare('INSERT INTO notes (title, content, project_id) VALUES (?, ?, ?)')
+    .run(input.title ?? null, input.content, input.project_id ?? null);
+  return db.prepare('SELECT * FROM notes WHERE id = ?').get(Number(lastInsertRowid)) as Note;
+}
+
+// ─── Bandeja de entrada ────────────────────────────────────────────────────
+
+export function createInbox(raw_text: string, source: InboxSource): number {
+  return Number(db.prepare('INSERT INTO inbox (raw_text, source) VALUES (?, ?)').run(raw_text, source).lastInsertRowid);
+}
+
+export function markInboxProcessed(id: number, kind: InboxKind, target_id: number) {
+  db.prepare('UPDATE inbox SET kind = ?, target_id = ?, processed_at = ? WHERE id = ?').run(kind, target_id, nowIso(), id);
+}
+
+function stripUndefined<T extends object>(obj: T): Partial<T> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
+}

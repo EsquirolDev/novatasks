@@ -1,0 +1,84 @@
+// Tipos compartidos entre la API (server/) y la web (src/).
+// Reflejan 1:1 las tablas de server/schema.sql.
+
+export type ProjectStatus = 'active' | 'paused' | 'done';
+export type TaskStatus = 'open' | 'done' | 'dropped';
+export type InboxKind = 'task' | 'note' | 'project_update';
+export type InboxSource = 'web' | 'discord' | 'voice' | 'api';
+
+export const MAX_ACTIVE_PROJECTS = 2;
+export const MAX_FOCUS_TASKS = 5;
+
+export interface Project {
+  id: number;
+  title: string;
+  status: ProjectStatus;
+  save_point: string | null; // "¿Dónde lo dejé?"
+  next_step: string | null; // micro-paso de 2 minutos
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectLogEntry {
+  id: number;
+  project_id: number;
+  save_point: string;
+  next_step: string | null;
+  created_at: string;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  project_id: number | null;
+  status: TaskStatus;
+  focus_date: string | null; // 'YYYY-MM-DD'
+  focus_rank: number | null; // 1..5
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface Note {
+  id: number;
+  title: string | null;
+  content: string;
+  project_id: number | null;
+  created_at: string;
+}
+
+export interface InboxItem {
+  id: number;
+  raw_text: string;
+  source: InboxSource;
+  kind: InboxKind | null;
+  target_id: number | null;
+  created_at: string;
+  processed_at: string | null;
+}
+
+// ─── Respuestas de la API ──────────────────────────────────────────────────
+
+export interface TodayResponse {
+  date: string;
+  projects: Project[]; // activos (máx. 2)
+  focus: Task[]; // foco de hoy ordenado por rango (máx. 5)
+}
+
+export type CaptureResult =
+  | { kind: 'task'; item: Task }
+  | { kind: 'note'; item: Note }
+  | { kind: 'project_update'; item: Project };
+
+export interface DailyBriefing {
+  date: string;
+  top_task: Pick<Task, 'id' | 'title'> | null;
+  projects: Pick<Project, 'id' | 'title' | 'save_point' | 'next_step'>[];
+  focus: Pick<Task, 'id' | 'title'>[];
+  text: string; // mensaje listo para publicar en Discord / leer por voz
+}
+
+export interface ApiError {
+  error: string;
+  message: string;
+  active?: Project[]; // en MAX_ACTIVE_PROJECTS: qué proyectos puedes pausar
+}
