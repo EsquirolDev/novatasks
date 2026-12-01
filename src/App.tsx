@@ -96,6 +96,7 @@ function Status() {
   useEffect(() => {
     let alive = true;
     const ping = () =>
+      !document.hidden &&
       fetch('/api/health', { signal: AbortSignal.timeout(8000), cache: 'no-store' })
         .then((r) => alive && setOnline(r.ok))
         .catch(() => alive && setOnline(false));
@@ -103,11 +104,15 @@ function Status() {
     ping();
     const id = setInterval(ping, 30_000);
     // El navegador avisa al instante al perder o recuperar la red: no hace falta esperar al siguiente ping.
+    // Con la pestaña oculta no se pregunta; al volver, se pregunta al momento.
+    const onVisibility = () => ping();
     window.addEventListener('offline', offline);
     window.addEventListener('online', ping);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('offline', offline);
       window.removeEventListener('online', ping);
     };
