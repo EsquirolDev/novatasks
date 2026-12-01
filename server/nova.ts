@@ -17,7 +17,7 @@ type Classification =
   | { kind: 'note'; content: string; title?: string | null }
   | { kind: 'project_update'; project_id: number; save_point: string; next_step?: string | null };
 
-const MODEL = process.env.NOVA_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.NOVA_MODEL || 'claude-sonnet-5-5';
 const CLAUDE_BIN = process.env.CLAUDE_BIN || join(homedir(), '.local/bin/claude');
 const ENABLED = process.env.NOVA_LLM !== 'off';
 

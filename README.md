@@ -83,7 +83,7 @@ Reglas garantizadas por la propia base de datos:
 
 Nova usa Claude a través del CLI de Claude Code instalado en este equipo (`claude -p`), con la suscripción de
 la sesión iniciada: no hace falta clave de la API. Lo llama sin herramientas, sin MCP, sin hooks ni ajustes del
-usuario y sin guardar la sesión (`claude-opus-5-5`, esfuerzo bajo; se cambia con `NOVA_MODEL`). Lo usa para:
+usuario y sin guardar la sesión (`claude-sonnet-5-5`, esfuerzo bajo; se cambia con `NOVA_MODEL`). Lo usa para:
 
 - **Clasificar capturas** en tarea, nota (con título corto) o punto de guardado de un proyecto activo (con su
   micro-paso si lo mencionas). Ante la duda, nota: no roba foco. Tarda unos 3 s.
