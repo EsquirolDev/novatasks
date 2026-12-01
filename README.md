@@ -72,7 +72,7 @@ Reglas garantizadas por la propia base de datos:
 | Método         | Ruta                     | Descripción                                                     |
 | -------------- | ------------------------ | --------------------------------------------------------------- |
 | POST           | `/api/inbox`             | `{ text, source? }` → Nova crea tarea, nota o punto de guardado |
-| GET            | `/api/today`             | proyectos activos + foco de hoy                                 |
+| GET            | `/api/today`             | proyectos activos y en pausa + foco de hoy                      |
 | GET            | `/api/daily-briefing`    | JSON; `?format=text` devuelve el mensaje para Discord           |
 | GET/POST/PATCH | `/api/projects[/:id]`    | proyectos (`?status=active`)                                    |
 | GET/POST/PATCH | `/api/tasks[/:id]`       | tareas (`focus: true` al crear la mete en el foco)              |

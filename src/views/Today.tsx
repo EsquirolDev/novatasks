@@ -3,7 +3,7 @@ import { LIMITS, MAX_ACTIVE_PROJECTS, MAX_FOCUS_TASKS, type Task } from '../../s
 import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
-import { EmptySlot, ProjectCard } from '../components/ProjectCard';
+import { EmptySlot, PausedProjects, ProjectCard } from '../components/ProjectCard';
 import { useAction, useLoad } from '../hooks';
 import { longDay } from '../time';
 
@@ -64,9 +64,10 @@ export function Today({ version }: { version: number }) {
             <ProjectCard key={p.id} project={p} onChange={load} />
           ))}
           {Array.from({ length: freeSlots }, (_, i) => (
-            <EmptySlot key={`slot-${i}`} slot={projects.length + i + 1} onCreated={load} />
+            <EmptySlot key={`slot-${i}`} slot={projects.length + i + 1} paused={data.paused ?? []} onCreated={load} />
           ))}
         </div>
+        <PausedProjects projects={data.paused ?? []} canResume={freeSlots > 0} onChange={load} />
       </section>
     </div>
   );

@@ -74,7 +74,12 @@ export async function routes(app: FastifyInstance) {
   // Panel "Hoy"
   app.get('/api/today', async (): Promise<TodayResponse> => {
     const date = today();
-    return { date, projects: repo.listProjects('active'), focus: repo.getFocus(date) };
+    return {
+      date,
+      projects: repo.listProjects('active'),
+      paused: repo.listProjects('paused'),
+      focus: repo.getFocus(date),
+    };
   });
 
   // Barra "Hablar con Nova" (también la usarán Hermes y el ESP)
