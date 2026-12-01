@@ -40,7 +40,7 @@ server/
   schema.sql   esquema SQLite (las reglas duras viven aquí)
   db.ts        conexión + "hoy" en la zona horaria local
   repo.ts      acceso a datos
-  nova.ts      clasificación de capturas + briefing (reglas simples; LLM en el siguiente paso)
+  nova.ts      clasificación de capturas + briefing (Claude, con reglas simples de respaldo)
   routes.ts    API REST
   index.ts     Fastify (+ sirve dist/ en producción)
 shared/
@@ -79,5 +79,14 @@ Reglas garantizadas por la propia base de datos:
 | POST/DELETE    | `/api/tasks/:id/focus`   | meter / sacar del foco de hoy                                   |
 | GET/POST       | `/api/notes`             | notas (`?q=` para buscar)                                       |
 
-Clasificador provisional (hasta conectar el LLM): `tarea: …` → tarea · `<proyecto activo>: …` →
-punto de guardado · cualquier otra cosa → nota.
+## Nova (LLM)
+
+Con `ANTHROPIC_API_KEY` en el `.env`, Nova usa Claude (`claude-opus-5-5`, esfuerzo bajo; se cambia con
+`NOVA_MODEL`) para dos cosas:
+
+- **Clasificar capturas** en tarea, nota (con título corto) o punto de guardado de un proyecto activo (con su
+  micro-paso si lo mencionas). Ante la duda, nota: no roba foco.
+- **Escribir el briefing** de la mañana a partir del foco de hoy y de los proyectos activos, sin culpa.
+
+Los atajos `tarea: …` y `<proyecto activo>: …` siguen funcionando y no llaman al LLM. Sin clave, o si Claude no
+responde en 20 s, Nova vuelve a las reglas simples (todo lo demás → nota) y a la plantilla del briefing.

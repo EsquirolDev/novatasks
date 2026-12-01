@@ -24,7 +24,7 @@ export async function routes(app: FastifyInstance) {
 
   // Briefing matutino para Hermes: ?format=text devuelve texto plano
   app.get<{ Querystring: { format?: 'json' | 'text' } }>('/api/daily-briefing', async (req, reply) => {
-    const briefing = nova.dailyBriefing();
+    const briefing = await nova.dailyBriefing();
     if (req.query.format === 'text') return reply.type('text/plain; charset=utf-8').send(briefing.text);
     return briefing;
   });
