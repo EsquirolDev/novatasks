@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { Icon } from './components/Icon';
 import { NovaInput } from './components/NovaInput';
 import { Notes } from './views/Notes';
+import { Tasks } from './views/Tasks';
 import { Today } from './views/Today';
 
-type View = 'today' | 'notes';
+type View = 'today' | 'tasks' | 'notes';
 type Theme = 'dark' | 'light';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'today', label: 'Hoy' },
+  { id: 'tasks', label: 'Tareas' },
   { id: 'notes', label: 'Aparcamiento' },
 ];
 
@@ -45,7 +47,13 @@ export default function App() {
       <div className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:px-12">
         <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
         <main className="mt-5 sm:mt-6">
-          {view === 'today' ? <Today key="today" version={version} /> : <Notes key="notes" version={version} />}
+          {view === 'today' ? (
+            <Today key="today" version={version} />
+          ) : view === 'tasks' ? (
+            <Tasks key="tasks" version={version} />
+          ) : (
+            <Notes key="notes" version={version} />
+          )}
         </main>
       </div>
     </div>

@@ -4,8 +4,8 @@ import { api } from '../api';
 import { Icon } from './Icon';
 
 const FEEDBACK: Record<CaptureResult['kind'], string> = {
-  task: 'Guardado como tarea',
-  note: 'Aparcado como idea',
+  task: 'Guardado como tarea · la tienes en «Tareas»',
+  note: 'Aparcado como idea · en «Aparcamiento»',
   project_update: 'Punto de guardado actualizado',
 };
 

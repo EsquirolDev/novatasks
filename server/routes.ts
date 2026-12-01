@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { InboxSource, ProjectStatus, TaskStatus, TodayResponse } from '../shared/types';
+import type { InboxSource, NovaChatMessage, ProjectStatus, TaskStatus, TodayResponse } from '../shared/types';
 import { today } from './db';
 import * as nova from './nova';
 import * as repo from './repo';
@@ -51,6 +51,7 @@ export async function routes(app: FastifyInstance) {
       return reply.code(201).send(task);
     },
   );
+  app.get('/api/tasks/pending', async () => repo.listPendingTasks(today()));
   app.patch<Id & { Body: Parameters<typeof repo.updateTask>[1] }>('/api/tasks/:id', async (req) =>
     repo.updateTask(Number(req.params.id), req.body ?? {}),
   );
@@ -63,4 +64,24 @@ export async function routes(app: FastifyInstance) {
     if (!req.body?.content?.trim()) return reply.code(400).send({ error: 'EMPTY', message: 'Nota vacía' });
     return reply.code(201).send(repo.createNote(req.body));
   });
+  app.patch<Id & { Body: { title?: string | null; content?: string } }>('/api/notes/:id', async (req) =>
+    repo.updateNote(Number(req.params.id), req.body ?? {}),
+  );
+  app.delete<Id>('/api/notes/:id', async (req, reply) => {
+    repo.deleteNote(Number(req.params.id));
+    return reply.code(204).send();
+  });
+
+  // Conversar con Nova sobre una idea para convertirla en tarea
+  app.post<Id & { Body: { messages?: NovaChatMessage[] } }>('/api/notes/:id/nova', async (req) =>
+    nova.chatAboutNote(Number(req.params.id), req.body?.messages ?? []),
+  );
+  app.post<Id & { Body: { title: string; focus?: boolean; keep_note?: boolean } }>(
+    '/api/notes/:id/to-task',
+    async (req, reply) => {
+      if (!req.body?.title?.trim()) return reply.code(400).send({ error: 'EMPTY', message: 'Falta el título de la tarea' });
+      const { title, focus = false, keep_note = false } = req.body;
+      return reply.code(201).send(repo.noteToTask(Number(req.params.id), { title, focus, keep_note }, today()));
+    },
+  );
 }

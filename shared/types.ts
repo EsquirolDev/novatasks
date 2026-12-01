@@ -77,6 +77,18 @@ export interface DailyBriefing {
   text: string; // mensaje listo para publicar en Discord / leer por voz
 }
 
+export interface NovaChatMessage {
+  role: 'user' | 'nova';
+  text: string;
+}
+
+/** Respuesta de Nova al conversar sobre una idea del aparcamiento. */
+export interface NovaChatReply {
+  reply: string;
+  task_title: string | null; // tarea propuesta (null si no ve una tarea clara)
+  llm: boolean; // false = respuesta de respaldo, sin Claude
+}
+
 export interface ApiError {
   error: string;
   message: string;

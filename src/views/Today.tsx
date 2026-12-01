@@ -21,8 +21,11 @@ export function Today({ version }: { version: number }) {
   const doneCount = focus.filter((t) => t.status === 'done').length;
   const freeSlots = MAX_ACTIVE_PROJECTS - data.projects.length;
 
+  // Sin nada en el foco, la cabecera va pegada al resto: no hay nada que destacar.
+  const empty = focus.length === 0;
+
   return (
-    <div className="space-y-16 sm:space-y-20">
+    <div className={empty ? 'space-y-8 sm:space-y-10' : 'space-y-16 sm:space-y-20'}>
       <TopTask task={top} date={data.date} total={focus.length} done={doneCount} onChange={load} />
 
       <div className="grid gap-16 lg:grid-cols-12 lg:gap-12">
@@ -89,7 +92,7 @@ function TopTask({
   }
 
   let title: string;
-  let lede: string;
+  let lede: string | null;
   if (task) {
     title = task.title;
     lede = 'Lo demás puede esperar a que termines esto.';
@@ -98,7 +101,7 @@ function TopTask({
     lede = `Has cerrado ${done} de ${total}. Lo que quede, mañana, sin culpa.`;
   } else {
     title = 'Elige una sola cosa.';
-    lede = 'Escríbela abajo, en el foco de hoy, y empieza por ahí.';
+    lede = null;
   }
 
   return (
@@ -115,7 +118,7 @@ function TopTask({
       >
         {title}
       </h1>
-      <p className="mt-5 max-w-[56ch] text-lg leading-7 text-ink-muted">{lede}</p>
+      {lede && <p className="mt-5 max-w-[56ch] text-lg leading-7 text-ink-muted">{lede}</p>}
       {task && (
         <div className="mt-8 flex flex-wrap gap-3 max-sm:flex-col">
           <button

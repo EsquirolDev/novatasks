@@ -109,6 +109,15 @@ export function updateTask(id: number, patch: Partial<Pick<Task, 'title' | 'stat
   return getTask(id)!;
 }
 
+/** Tareas abiertas que no están en el foco de hoy: la bandeja de «Tareas». */
+export function listPendingTasks(date: string): Task[] {
+  return db
+    .prepare(
+      "SELECT * FROM tasks WHERE status = 'open' AND (focus_date IS NULL OR focus_date <> ?) ORDER BY created_at DESC",
+    )
+    .all(date) as Task[];
+}
+
 /** Crea la tarea y la mete en el foco de hoy en un solo paso (o nada). */
 export const createFocusTask = db.transaction(
   (input: { title: string; project_id?: number | null }, date: string): Task => addToFocus(createTask(input).id, date),
@@ -156,6 +165,36 @@ export function createNote(input: { content: string; title?: string | null; proj
     .run(input.title ?? null, input.content, input.project_id ?? null);
   return db.prepare('SELECT * FROM notes WHERE id = ?').get(Number(lastInsertRowid)) as Note;
 }
+
+export function getNote(id: number): Note | undefined {
+  return db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as Note | undefined;
+}
+
+export function updateNote(id: number, patch: { title?: string | null; content?: string }): Note {
+  const current = getNote(id);
+  if (!current) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+  const next = { ...current, ...stripUndefined(patch) };
+  if (!next.content?.trim()) throw new DomainError('EMPTY', 'La idea no puede quedar vacía', 400);
+  db.prepare('UPDATE notes SET title = ?, content = ? WHERE id = ?').run(next.title?.trim() || null, next.content.trim(), id);
+  return getNote(id)!;
+}
+
+export function deleteNote(id: number): void {
+  const { changes } = db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+  if (!changes) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+}
+
+/** Convierte una idea en tarea (opcionalmente en el foco de hoy). Todo o nada. */
+export const noteToTask = db.transaction(
+  (id: number, input: { title: string; focus: boolean; keep_note: boolean }, date: string): Task => {
+    const note = getNote(id);
+    if (!note) throw new DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+    const data = { title: input.title.trim(), project_id: note.project_id };
+    const task = input.focus ? createFocusTask(data, date) : createTask(data);
+    if (!input.keep_note) deleteNote(id);
+    return task;
+  },
+);
 
 // ─── Bandeja de entrada ────────────────────────────────────────────────────
 

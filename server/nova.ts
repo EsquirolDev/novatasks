@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { CaptureResult, DailyBriefing, InboxSource, Project } from '../shared/types';
+import type { CaptureResult, DailyBriefing, InboxSource, NovaChatMessage, NovaChatReply, Project } from '../shared/types';
 import { today } from './db';
 import * as repo from './repo';
 
@@ -167,6 +167,63 @@ export async function capture(text: string, source: InboxSource = 'web'): Promis
   }
   repo.markInboxProcessed(inboxId, result.kind, result.item.id);
   return result;
+}
+
+// ─── Conversar sobre una idea ──────────────────────────────────────────────
+
+const NoteChatSchema = z.object({
+  // Lo que Nova le dice a la persona: breve, cercano, como mucho una pregunta.
+  reply: z.string(),
+  // La tarea que propone ahora mismo, o null si aún no ve una acción concreta.
+  task_title: z.string().nullable(),
+});
+const { $schema: __, ...NOTE_CHAT_JSON_SCHEMA } = z.toJSONSchema(NoteChatSchema);
+
+const NOTE_CHAT_SYSTEM = `Eres Nova, la asistente de NovaTasks, una app personal contra la procrastinación. \
+La persona tiene una idea aparcada y quiere convertirla en una tarea concreta. Habláis en castellano.
+
+- Propón siempre la mejor tarea que veas en "task_title": una sola acción concreta y pequeña, que empiece por un \
+verbo en infinitivo, de menos de 80 caracteres, sin fechas de relleno ni "tengo que". Si la idea es grande, \
+propón el primer paso realista, no el proyecto entero.
+- "reply": una o dos frases, cercanas y sin culpa. Explica en pocas palabras por qué propones esa tarea y, solo \
+si de verdad hace falta, haz UNA pregunta para afinarla.
+- Si la persona te corrige o te da más contexto, ajusta la tarea a lo que dice.
+- Si no hay ninguna acción posible (es solo una reflexión), "task_title" = null y dilo con naturalidad.
+- No inventes datos que no estén en la idea ni en la conversación.`;
+
+function fallbackTitle(content: string, title: string | null): string {
+  const base = (title || content).trim().split('\n')[0];
+  return base.length > 80 ? `${base.slice(0, 77)}…` : base;
+}
+
+export async function chatAboutNote(noteId: number, messages: NovaChatMessage[]): Promise<NovaChatReply> {
+  const note = repo.getNote(noteId);
+  if (!note) throw new repo.DomainError('NOT_FOUND', 'Idea no encontrada', 404);
+
+  const fallback: NovaChatReply = {
+    reply: 'Ahora no puedo pensar con Claude. Te dejo el título de la idea como tarea: edítalo a tu gusto.',
+    task_title: fallbackTitle(note.content, note.title),
+    llm: false,
+  };
+  if (!ENABLED) return fallback;
+
+  const history = messages
+    .slice(-12)
+    .map((m) => `${m.role === 'user' ? 'Persona' : 'Nova'}: ${m.text.trim()}`)
+    .join('\n');
+  const prompt = `Idea aparcada${note.title ? ` («${note.title}»)` : ''}:\n${note.content}\n\n${
+    history ? `Conversación hasta ahora:\n${history}\n\nResponde al último mensaje de la persona.` : 'Propón la tarea.'
+  }`;
+
+  try {
+    const res = await askClaude({ system: NOTE_CHAT_SYSTEM, prompt, schema: NOTE_CHAT_JSON_SCHEMA, timeoutMs: 45_000 });
+    const parsed = NoteChatSchema.safeParse(res.structured_output);
+    if (!parsed.success || !parsed.data.reply.trim()) return fallback;
+    return { reply: parsed.data.reply.trim(), task_title: parsed.data.task_title?.trim() || null, llm: true };
+  } catch (err) {
+    console.warn('[nova] chat de idea sin LLM:', err instanceof Error ? err.message : err);
+    return fallback;
+  }
 }
 
 // ─── Briefing matutino ─────────────────────────────────────────────────────

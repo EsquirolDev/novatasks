@@ -2,18 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../components/Icon';
+import { NoteItem } from '../components/NoteItem';
 import { dayKey, dayLabel } from '../time';
-
-const hour = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 export function Notes({ version }: { version: number }) {
   const [q, setQ] = useState('');
   const [notes, setNotes] = useState<Note[] | null>(null);
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick((t) => t + 1);
 
   useEffect(() => {
     const t = setTimeout(() => api.notes(q).then(setNotes), 150);
     return () => clearTimeout(t);
-  }, [q, version]);
+  }, [q, version, tick]);
 
   // Agrupadas por día, de lo más reciente a lo más antiguo.
   const groups = useMemo(() => {
@@ -80,20 +81,7 @@ export function Notes({ version }: { version: number }) {
                 </h2>
                 <ul>
                   {items.map((n) => (
-                    <li
-                      key={n.id}
-                      className="-mx-3 flex gap-5 rounded-sm px-3 py-3.5 transition-colors duration-[var(--duration-fast)] hover:bg-sunken"
-                    >
-                      <time dateTime={n.created_at} className="nv-data w-11 shrink-0 pt-1 font-normal text-ink-subtle">
-                        {hour.format(new Date(n.created_at))}
-                      </time>
-                      <div className="min-w-0">
-                        {n.title && <p className="text-[15px] leading-6 font-semibold text-ink">{n.title}</p>}
-                        <p className={`text-[15px] leading-6 whitespace-pre-wrap ${n.title ? 'text-ink-muted' : 'text-ink'}`}>
-                          {n.content}
-                        </p>
-                      </div>
-                    </li>
+                    <NoteItem key={n.id} note={n} onChange={reload} />
                   ))}
                 </ul>
               </div>
