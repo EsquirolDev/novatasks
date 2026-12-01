@@ -28,7 +28,7 @@ export function Tasks({ version }: { version: number }) {
           <h2 id="pending-h" className="nv-section-title">
             Cuando quieras
           </h2>
-          {tasks && (
+          {tasks && tasks.length > 0 && (
             <p className="nv-meta whitespace-nowrap">
               {tasks.length} {tasks.length === 1 ? 'pendiente' : 'pendientes'}
             </p>
@@ -53,7 +53,7 @@ export function Tasks({ version }: { version: number }) {
           <div className="rounded-[var(--radius-panel)] bg-sunken px-6 py-10 sm:px-8">
             <p className="nv-item-title">Nada pendiente.</p>
             <p className="mt-1 text-ink-muted">
-              Añade una aquí al lado, escribe «tarea: …» en la barra de Nova o cuéntaselo sin más y ella decide.
+              Añade una en «Añadir tarea», escribe «tarea: …» en la barra de Nova o cuéntaselo sin más y ella decide.
             </p>
           </div>
         ) : (
@@ -90,14 +90,14 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
   }
 
   return (
-    <li className="group flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3" aria-busy={busy || undefined}>
+    <li className="group flex min-h-16 flex-wrap items-start gap-x-4 gap-y-2 py-3" aria-busy={busy || undefined}>
       <input
         id={id}
         type="checkbox"
         checked={false}
         disabled={busy}
         onChange={() => act(() => api.updateTask(task.id, { status: 'done' }), 'No se pudo marcar como hecha.')}
-        className="nv-check"
+        className={`nv-check ${editing ? 'mt-2.5' : 'mt-0.5'}`}
         aria-label={`Marcar «${task.title}» como hecha`}
       />
       {editing ? (
@@ -133,7 +133,7 @@ function TaskRow({ task, onChange }: { task: Task; onChange: () => void }) {
         </div>
       )}
       {/* Lo que aparece al pasar el ratón va delante: «Para hoy» queda siempre pegado al borde, bajo el contador */}
-      <div className="ml-auto flex items-center gap-1 max-sm:w-full max-sm:justify-end">
+      <div className="ml-auto flex items-center gap-1 self-center max-sm:w-full max-sm:justify-end">
         <span className="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           <button
             type="button"

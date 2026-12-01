@@ -47,6 +47,7 @@ html {
   color-scheme: light;
   background: var(--surface);
   scroll-padding-top: var(--space-3xl);
+  scrollbar-color: var(--line-strong) var(--surface);
 }
 html[data-theme='dark'] {
   color-scheme: dark;

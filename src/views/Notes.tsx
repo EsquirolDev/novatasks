@@ -86,7 +86,7 @@ export function Notes({ version }: { version: number }) {
               <div key={key}>
                 <h2 className="flex items-baseline justify-between gap-4 border-b border-line-strong pb-3">
                   <span className="nv-section-title">{dayLabel(key)}</span>
-                  <span className="nv-meta font-sans">{items.length}</span>
+                  <span className="nv-meta">{items.length}</span>
                 </h2>
                 <ul className="divide-y divide-line">
                   {items.map((n) => (

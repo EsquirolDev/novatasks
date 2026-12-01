@@ -72,7 +72,7 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
             <button
               type="button"
               onClick={() => setMode('nova')}
-              className="nv-btn nv-btn-secondary nv-btn-sm"
+              className="nv-btn nv-btn-ghost nv-btn-sm text-ink"
               aria-label="Convertir en tarea con Nova"
               title="Nova te propone una tarea a partir de esta idea"
             >
@@ -82,7 +82,7 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
             <button type="button" onClick={() => setMode('edit')} className="nv-btn nv-btn-ghost nv-btn-icon" aria-label="Editar idea" title="Editar">
               <Icon name="pencil" size={15} />
             </button>
-            <button type="button" onClick={() => setMode('confirm-delete')} className="nv-btn nv-btn-ghost nv-btn-icon" aria-label="Eliminar idea" title="Eliminar">
+            <button type="button" onClick={() => setMode('confirm-delete')} className="nv-btn nv-btn-ghost nv-btn-icon -mr-2 pointer-coarse:-mr-3.5" aria-label="Eliminar idea" title="Eliminar">
               <Icon name="trash" size={15} />
             </button>
           </div>
