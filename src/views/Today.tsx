@@ -17,7 +17,6 @@ export function Today({ version }: { version: number }) {
 
   const focus = data.focus.filter((t) => t.status !== 'dropped');
   const top = focus.find((t) => t.status === 'open') ?? null;
-  const rest = focus.filter((t) => t !== top);
   const doneCount = focus.filter((t) => t.status === 'done').length;
   const freeSlots = MAX_ACTIVE_PROJECTS - data.projects.length;
 
@@ -31,10 +30,10 @@ export function Today({ version }: { version: number }) {
       <div className="grid gap-16 lg:grid-cols-12 lg:gap-12">
         <section aria-labelledby="focus-h" className="nv-enter nv-enter-2 lg:col-span-7">
           <SectionHead id="focus-h" title="Foco de hoy" meter={<Meter total={MAX_FOCUS_TASKS} items={focus} />} />
-          {rest.length > 0 && (
+          {focus.length > 0 && (
             <ol className="divide-y divide-line border-b border-line">
-              {rest.map((t) => (
-                <FocusItem key={t.id} task={t} onChange={load} />
+              {focus.map((t) => (
+                <FocusItem key={t.id} task={t} current={t === top} onChange={load} />
               ))}
             </ol>
           )}
@@ -144,7 +143,7 @@ function TopTask({
   );
 }
 
-function FocusItem({ task, onChange }: { task: Task; onChange: () => void }) {
+function FocusItem({ task, current, onChange }: { task: Task; current: boolean; onChange: () => void }) {
   const done = task.status === 'done';
   const id = `task-${task.id}`;
 
@@ -169,6 +168,7 @@ function FocusItem({ task, onChange }: { task: Task; onChange: () => void }) {
       >
         {task.title}
       </label>
+      {current && <span className="nv-data text-nova">Ahora</span>}
       {!done && (
         <button
           type="button"
