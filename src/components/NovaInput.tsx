@@ -80,20 +80,10 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
       </div>
 
       <div className="mt-3 min-h-5 pl-1" aria-live="polite">
-        {feedback ? (
+        {feedback && (
           <p key={feedback.n} className={`nv-flash nv-data flex items-center gap-2 ${feedback.ok ? 'text-success' : 'text-danger'}`}>
             <span aria-hidden>{feedback.ok ? '[✓]' : '[!]'}</span>
             <span className="font-sans text-sm font-normal text-ink-muted">{feedback.text}</span>
-          </p>
-        ) : (
-          <p className="nv-data flex flex-wrap gap-x-5 gap-y-1 font-normal text-ink-subtle">
-            <span>
-              <span className="text-ink-muted">tarea:</span> … → tarea
-            </span>
-            <span>
-              <span className="text-ink-muted">&lt;proyecto&gt;:</span> … → punto de guardado
-            </span>
-            <span>lo demás → aparcamiento</span>
           </p>
         )}
       </div>
