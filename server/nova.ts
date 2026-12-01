@@ -1,9 +1,12 @@
 // Nova: clasificación de capturas y briefing matutino.
-// Con ANTHROPIC_API_KEY en el .env, Nova usa Claude; sin clave, o si la
-// llamada falla, vuelve a las reglas simples de siempre. Nunca se pierde una
-// captura: el texto en bruto ya está en `inbox` antes de clasificarlo.
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+// Nova usa Claude a través del CLI de Claude Code instalado en este equipo
+// (`claude -p`), con la suscripción de la sesión iniciada: no hace falta clave
+// de la API. Si el CLI no está, tarda demasiado o falla, Nova vuelve a las
+// reglas simples. Nunca se pierde una captura: el texto en bruto ya está en
+// `inbox` antes de clasificarlo.
+import { execFile } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { z } from 'zod';
 import type { CaptureResult, DailyBriefing, InboxSource, Project } from '../shared/types';
 import { today } from './db';
@@ -15,15 +18,43 @@ type Classification =
   | { kind: 'project_update'; project_id: number; save_point: string; next_step?: string | null };
 
 const MODEL = process.env.NOVA_MODEL || 'claude-opus-5-5';
+const CLAUDE_BIN = process.env.CLAUDE_BIN || join(homedir(), '.local/bin/claude');
+const ENABLED = process.env.NOVA_LLM !== 'off';
 
-const hasCredentials = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-
-let client: Anthropic | null = null;
-function llm(): Anthropic | null {
-  if (!hasCredentials()) return null;
-  // Timeout corto y un solo reintento: la barra de Nova no puede quedarse colgada.
-  client ??= new Anthropic({ timeout: 20_000, maxRetries: 1 });
-  return client;
+/**
+ * Una sola respuesta de Claude, sin herramientas, sin MCP, sin hooks ni
+ * ajustes del usuario y sin guardar la sesión. Se ejecuta en el directorio
+ * temporal para que no cargue ningún CLAUDE.md.
+ */
+function askClaude(opts: { system: string; prompt: string; schema?: object; timeoutMs: number }): Promise<{ result: string; structured_output?: unknown }> {
+  const args = [
+    '-p', '--output-format', 'json',
+    '--model', MODEL, '--effort', 'low',
+    '--tools', '', '--setting-sources', '', '--strict-mcp-config',
+    '--no-session-persistence', '--disable-slash-commands',
+    '--system-prompt', opts.system,
+    ...(opts.schema ? ['--json-schema', JSON.stringify(opts.schema)] : []),
+  ];
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      CLAUDE_BIN,
+      args,
+      { cwd: tmpdir(), timeout: opts.timeoutMs, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, ANTHROPIC_API_KEY: '' } },
+      (err, stdout, stderr) => {
+        // Sin el comando completo en el error: lleva el prompt dentro.
+        if (err) return reject(new Error(err.killed ? `sin respuesta en ${opts.timeoutMs / 1000} s` : stderr.trim().split('\n').pop() || `código ${err.code}`));
+        try {
+          const out = JSON.parse(stdout);
+          if (out.is_error || out.subtype !== 'success') return reject(new Error(String(out.result ?? out.subtype)));
+          resolve(out);
+        } catch (e) {
+          reject(e);
+        }
+      },
+    );
+    // El texto va por stdin: así no aparece en la lista de procesos.
+    child.stdin?.end(opts.prompt);
+  });
 }
 
 // ─── Clasificación ─────────────────────────────────────────────────────────
@@ -55,6 +86,9 @@ const CaptureSchema = z.object({
   next_step: z.string().nullable(),
 });
 
+// El CLI no acepta la clave "$schema" que añade zod.
+const { $schema: _, ...CAPTURE_JSON_SCHEMA } = z.toJSONSchema(CaptureSchema);
+
 const CLASSIFY_SYSTEM = `Eres Nova, la asistente de NovaTasks, una app personal contra la procrastinación. \
 La persona escribe en una sola barra lo que se le pasa por la cabeza y tú decides dónde va. Todo en castellano.
 
@@ -72,23 +106,22 @@ Ante la duda entre tarea y nota, elige nota: una nota no roba foco y una tarea s
 "project_id" y "next_step" son null salvo en "project_update".`;
 
 async function classifyWithLlm(text: string, projects: Project[]): Promise<Classification | null> {
-  const api = llm();
-  if (!api) return null;
+  if (!ENABLED) return null;
 
   const list = projects.length
     ? projects.map((p) => `- id ${p.id}: ${p.title}${p.save_point ? ` (lo dejó en: ${p.save_point})` : ''}`).join('\n')
     : '(ninguno)';
 
-  const res = await api.messages.parse({
-    model: MODEL,
-    max_tokens: 2000,
-    output_config: { effort: 'low', format: zodOutputFormat(CaptureSchema) },
+  const res = await askClaude({
     system: CLASSIFY_SYSTEM,
-    messages: [{ role: 'user', content: `Proyectos activos:\n${list}\n\nLo que ha escrito:\n${text}` }],
+    prompt: `Proyectos activos:\n${list}\n\nLo que ha escrito:\n${text}`,
+    schema: CAPTURE_JSON_SCHEMA,
+    timeoutMs: 30_000,
   });
-  if (res.stop_reason === 'refusal' || !res.parsed_output) return null;
+  const parsed = CaptureSchema.safeParse(res.structured_output);
+  if (!parsed.success) return null;
 
-  const out = res.parsed_output;
+  const out = parsed.data;
   const title = out.title.trim();
   if (out.kind === 'task' && title) return { kind: 'task', title };
   if (out.kind === 'project_update' && title && projects.some((p) => p.id === out.project_id)) {
@@ -178,24 +211,20 @@ async function briefingWithLlm(
   focus: DailyBriefing['focus'],
   projects: DailyBriefing['projects'],
 ): Promise<string | null> {
-  const api = llm();
-  if (!api) return null;
+  if (!ENABLED) return null;
 
-  const data = JSON.stringify({ fecha: date, lo_mas_importante: top?.title ?? null, foco_de_hoy: focus.map((t) => t.title), proyectos_activos: projects.map(({ title, save_point, next_step }) => ({ title, lo_dejo_en: save_point, micro_paso: next_step })) }, null, 2);
-
-  const res = await api.messages.create({
-    model: MODEL,
-    max_tokens: 4000,
-    output_config: { effort: 'low' },
-    system: BRIEFING_SYSTEM,
-    messages: [{ role: 'user', content: data }],
-  });
-  if (res.stop_reason === 'refusal') return null;
-  const text = res.content
-    .flatMap((b) => (b.type === 'text' ? [b.text] : []))
-    .join('')
-    .trim();
-  return text || null;
+  const data = JSON.stringify(
+    {
+      fecha: date,
+      lo_mas_importante: top?.title ?? null,
+      foco_de_hoy: focus.map((t) => t.title),
+      proyectos_activos: projects.map(({ title, save_point, next_step }) => ({ title, lo_dejo_en: save_point, micro_paso: next_step })),
+    },
+    null,
+    2,
+  );
+  const res = await askClaude({ system: BRIEFING_SYSTEM, prompt: data, timeoutMs: 90_000 });
+  return res.result.trim() || null;
 }
 
 // Plantilla sin LLM. Tono: cero culpa; nunca menciona lo que no se hizo ayer.

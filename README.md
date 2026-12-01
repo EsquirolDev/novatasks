@@ -40,7 +40,7 @@ server/
   schema.sql   esquema SQLite (las reglas duras viven aquí)
   db.ts        conexión + "hoy" en la zona horaria local
   repo.ts      acceso a datos
-  nova.ts      clasificación de capturas + briefing (Claude, con reglas simples de respaldo)
+  nova.ts      clasificación de capturas + briefing (Claude vía `claude -p`, con reglas simples de respaldo)
   routes.ts    API REST
   index.ts     Fastify (+ sirve dist/ en producción)
 shared/
@@ -81,12 +81,14 @@ Reglas garantizadas por la propia base de datos:
 
 ## Nova (LLM)
 
-Con `ANTHROPIC_API_KEY` en el `.env`, Nova usa Claude (`claude-opus-5-5`, esfuerzo bajo; se cambia con
-`NOVA_MODEL`) para dos cosas:
+Nova usa Claude a través del CLI de Claude Code instalado en este equipo (`claude -p`), con la suscripción de
+la sesión iniciada: no hace falta clave de la API. Lo llama sin herramientas, sin MCP, sin hooks ni ajustes del
+usuario y sin guardar la sesión (`claude-opus-5-5`, esfuerzo bajo; se cambia con `NOVA_MODEL`). Lo usa para:
 
 - **Clasificar capturas** en tarea, nota (con título corto) o punto de guardado de un proyecto activo (con su
-  micro-paso si lo mencionas). Ante la duda, nota: no roba foco.
+  micro-paso si lo mencionas). Ante la duda, nota: no roba foco. Tarda unos 3 s.
 - **Escribir el briefing** de la mañana a partir del foco de hoy y de los proyectos activos, sin culpa.
 
-Los atajos `tarea: …` y `<proyecto activo>: …` siguen funcionando y no llaman al LLM. Sin clave, o si Claude no
-responde en 20 s, Nova vuelve a las reglas simples (todo lo demás → nota) y a la plantilla del briefing.
+Los atajos `tarea: …` y `<proyecto activo>: …` siguen funcionando y no llaman a Claude. Si el CLI no está, no
+tiene la sesión iniciada o tarda más de 30 s, Nova vuelve a las reglas simples (todo lo demás → nota) y a la
+plantilla del briefing. `NOVA_LLM=off` lo apaga; `CLAUDE_BIN` cambia la ruta del CLI.
