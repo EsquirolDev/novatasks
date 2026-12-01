@@ -61,6 +61,9 @@ body {
   color: var(--ink);
   caret-color: var(--nova);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  /* Con viewport-fit=cover, el notch en horizontal no tapa nada */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 ::selection {
   background: var(--nova-soft);
@@ -71,10 +74,11 @@ h2,
 h3 {
   overflow-wrap: break-word;
   min-width: 0;
-  text-wrap: balance;
+  text-wrap-style: balance;
 }
+/* Solo el estilo: «text-wrap» a secas también fija el modo y anulaba whitespace-nowrap */
 p {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 
 @layer components {
@@ -185,32 +189,40 @@ p {
     background: var(--nova);
     color: var(--on-nova);
   }
-  .nv-btn-primary:hover:not(:disabled) {
-    background: var(--nova-ink);
+  @media (hover: hover) {
+    .nv-btn-primary:hover:not(:disabled) {
+      background: var(--nova-ink);
+    }
   }
   .nv-btn-secondary {
     background: transparent;
     border-color: var(--line-strong);
     color: var(--ink);
   }
-  .nv-btn-secondary:hover:not(:disabled) {
-    background: var(--surface-sunken);
+  @media (hover: hover) {
+    .nv-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-sunken);
+    }
   }
   .nv-btn-ghost {
     background: transparent;
     color: var(--ink-muted);
   }
-  .nv-btn-ghost:hover:not(:disabled) {
-    background: var(--surface-sunken);
-    color: var(--ink);
+  @media (hover: hover) {
+    .nv-btn-ghost:hover:not(:disabled) {
+      background: var(--surface-sunken);
+      color: var(--ink);
+    }
   }
   .nv-btn-danger {
     background: transparent;
     border-color: var(--danger);
     color: var(--danger);
   }
-  .nv-btn-danger:hover:not(:disabled) {
-    background: var(--danger-soft);
+  @media (hover: hover) {
+    .nv-btn-danger:hover:not(:disabled) {
+      background: var(--danger-soft);
+    }
   }
   .nv-btn-sm {
     height: 32px;
@@ -240,8 +252,10 @@ p {
     white-space: nowrap;
     transition: color var(--dur-micro) var(--ease-out);
   }
-  .nv-tab:hover {
-    color: var(--ink);
+  @media (hover: hover) {
+    .nv-tab:hover {
+      color: var(--ink);
+    }
   }
   .nv-tab[aria-current='page'] {
     color: var(--ink);
@@ -273,8 +287,10 @@ p {
     background: var(--surface-raised);
     transition: border-color var(--dur-micro) var(--ease-out);
   }
-  .nv-field:hover {
-    border-color: var(--ink-subtle);
+  @media (hover: hover) {
+    .nv-field:hover {
+      border-color: var(--ink-subtle);
+    }
   }
   .nv-field:focus-within {
     outline: 2px solid var(--focus);
@@ -370,13 +386,22 @@ p {
     border-radius: 4px;
     background: var(--surface-raised);
     cursor: pointer;
+    position: relative;
     transition:
       background-color var(--dur-micro) var(--ease-out),
       border-color var(--dur-micro) var(--ease-out),
       transform var(--dur-micro) var(--ease-out);
   }
-  .nv-check:hover {
-    border-color: var(--nova);
+  /* Zona táctil de 44px alrededor de la casilla; no cambia lo que se ve */
+  .nv-check::before {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  @media (hover: hover) {
+    .nv-check:hover {
+      border-color: var(--nova);
+    }
   }
   .nv-check:active {
     transform: scale(0.9);
@@ -437,6 +462,65 @@ p {
   }
   .nv-spin {
     animation: nv-spin 0.9s linear infinite;
+  }
+
+  /* ── Táctil: nada por debajo de 44px donde el dedo es el puntero ── */
+  @media (pointer: coarse) {
+    .nv-btn {
+      height: 44px;
+    }
+    .nv-btn-sm {
+      height: 44px;
+      padding: 0 var(--space-sm);
+    }
+    .nv-btn-icon {
+      width: 44px;
+      height: 44px;
+    }
+    .nv-check {
+      width: 22px;
+      height: 22px;
+    }
+    .nv-textfield,
+    .nv-field {
+      min-height: 44px;
+      height: auto;
+    }
+  }
+
+  /* ── Navegación: arriba en pantalla ancha, abajo al alcance del pulgar en el móvil ── */
+  .nv-nav {
+    display: flex;
+    gap: var(--space-sm);
+  }
+  @media (max-width: 39.99rem) {
+    .nv-nav {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: var(--z-sticky-nav);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+      height: calc(var(--line-row) + env(safe-area-inset-bottom));
+      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .nv-nav .nv-tab {
+      justify-content: center;
+      height: var(--line-row);
+    }
+    /* La marca pasa arriba: el renglón naranja toca el borde de la barra */
+    .nv-nav .nv-tab::after {
+      top: -1px;
+      bottom: auto;
+      left: 25%;
+      right: 25%;
+    }
+    /* Con el teclado abierto la barra estorba: se aparta mientras escribes */
+    html:has(:is(input:not([type='checkbox']), textarea):focus) .nv-nav {
+      display: none;
+    }
   }
 
   /* Texto escrito por la persona: una URL o una palabra sin espacios nunca desborda */

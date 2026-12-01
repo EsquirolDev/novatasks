@@ -41,7 +41,7 @@ export default function App() {
       <header className="sticky top-0 z-[var(--z-sticky-nav)] border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-[var(--container)] items-stretch gap-4 px-4 sm:gap-8 sm:px-8 lg:px-12">
           <Wordmark />
-          <nav aria-label="Vistas" className="flex gap-1 sm:gap-3">
+          <nav aria-label="Vistas" className="nv-nav">
             {NAV.map((n) => (
               <button
                 key={n.id}
@@ -61,7 +61,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[var(--container)] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:pt-10 lg:px-12">
+      <div className="mx-auto w-full max-w-[var(--container)] flex-1 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 sm:pb-24 lg:px-12">
         <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
         <main className="mt-10 sm:mt-14">
           {view === 'today' ? (
@@ -80,9 +80,9 @@ export default function App() {
 function Wordmark() {
   return (
     // Mismo título que NovaHub: cuadrado Nova de 8px + nombre en display 800.
-    <a href="/" className="nv-focusable flex flex-none items-center gap-2.5 self-center rounded-xs py-2" aria-label="NovaTasks, inicio">
+    <a href="/" className="nv-focusable flex min-h-11 flex-none items-center gap-2.5 self-center rounded-xs" aria-label="NovaTasks, inicio">
       <span className="size-2 flex-none rounded-[1px] bg-nova" aria-hidden />
-      <span className="font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] text-ink max-[440px]:hidden">
+      <span className="font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] text-ink">
         NovaTasks
       </span>
     </a>

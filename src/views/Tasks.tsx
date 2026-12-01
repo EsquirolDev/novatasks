@@ -29,7 +29,7 @@ export function Tasks({ version }: { version: number }) {
             Cuando quieras
           </h2>
           {tasks && (
-            <p className="nv-meta">
+            <p className="nv-meta whitespace-nowrap">
               {tasks.length} {tasks.length === 1 ? 'pendiente' : 'pendientes'}
             </p>
           )}

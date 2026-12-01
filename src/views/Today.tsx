@@ -39,7 +39,7 @@ export function Today({ version }: { version: number }) {
             <h2 id="focus-h" className="nv-section-title">
               Foco de hoy
             </h2>
-            <p className="nv-meta">
+            <p className="nv-meta whitespace-nowrap">
               {doneCount > 0 ? `Hechas: ${doneCount} de ${focus.length}` : `${focus.length} de ${MAX_FOCUS_TASKS} renglones`}
             </p>
           </div>
@@ -50,12 +50,12 @@ export function Today({ version }: { version: number }) {
         </section>
       </div>
 
-      <section aria-labelledby="projects-h" className="min-w-0 self-start rounded-[var(--radius-panel)] bg-sunken p-6 sm:p-8 lg:col-span-5">
+      <section aria-labelledby="projects-h" className="min-w-0 self-start rounded-[var(--radius-panel)] bg-sunken p-5 sm:p-8 lg:col-span-5">
         <div className="mb-2 flex items-baseline justify-between gap-4">
           <h2 id="projects-h" className="nv-section-title">
             Proyectos activos
           </h2>
-          <p className="nv-meta">
+          <p className="nv-meta whitespace-nowrap">
             {projects.length} de {MAX_ACTIVE_PROJECTS}
           </p>
         </div>
@@ -183,8 +183,8 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
   }
 
   return (
-    <li className="group flex-wrap" aria-busy={busy || undefined}>
-      <span className="nv-sheet-n">{n}</span>
+    <li className="group flex-wrap max-sm:gap-3" aria-busy={busy || undefined}>
+      <span className={`nv-sheet-n ${current ? 'max-sm:font-semibold max-sm:text-nova-ink' : ''}`}>{n}</span>
       <input
         id={id}
         type="checkbox"
@@ -207,7 +207,7 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
       >
         {task.title}
       </label>
-      {current && <span className="nv-meta font-semibold text-nova-ink">Ahora</span>}
+      {current && <span className="nv-meta font-semibold text-nova-ink max-sm:sr-only">Ahora</span>}
       {!done && (
         <button
           type="button"
@@ -221,7 +221,7 @@ function FocusItem({ n, task, current, onChange }: { n: number; task: Task; curr
         </button>
       )}
       {error && (
-        <p className="nv-alert w-full pb-3 pl-9" role="alert">
+        <p className="nv-alert w-full pb-3 pl-9 max-sm:pl-8" role="alert">
           {error}
         </p>
       )}
@@ -244,7 +244,7 @@ function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () =
   }
 
   return (
-    <li className="nv-sheet-add flex-wrap">
+    <li className="nv-sheet-add flex-wrap max-sm:gap-3">
       <span className="nv-sheet-n" aria-hidden>
         {n}
       </span>
@@ -267,7 +267,7 @@ function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () =
         {title.trim() && <kbd className="nv-kbd">{busy ? '…' : '↵'}</kbd>}
       </form>
       {error && (
-        <p className="nv-alert w-full pb-3 pl-9" role="alert">
+        <p className="nv-alert w-full pb-3 pl-9 max-sm:pl-8" role="alert">
           {error}
         </p>
       )}

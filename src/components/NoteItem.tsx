@@ -77,7 +77,7 @@ export function NoteItem({ note, onChange }: { note: Note; onChange: () => void 
               title="Nova te propone una tarea a partir de esta idea"
             >
               <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
-              <span className="max-sm:hidden">Convertir en tarea</span>
+              <span>Convertir en tarea</span>
             </button>
             <button type="button" onClick={() => setMode('edit')} className="nv-btn nv-btn-ghost nv-btn-icon" aria-label="Editar idea" title="Editar">
               <Icon name="pencil" size={15} />

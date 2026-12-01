@@ -23,6 +23,12 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  // Con ratón, la barra está lista para escribir al abrir. En el móvil no: abriría el teclado
+  // y taparía el día antes de que lo veas.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) input.current?.focus({ preventScroll: true });
+  }, []);
+
   // «/» desde cualquier sitio lleva a la barra de Nova.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -73,7 +79,6 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
         <input
           id="nova-capture"
           ref={input}
-          autoFocus
           autoComplete="off"
           value={text}
           onChange={(e) => setText(e.target.value)}
