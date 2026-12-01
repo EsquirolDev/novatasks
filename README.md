@@ -18,6 +18,19 @@ Producción (un solo proceso, la API sirve la web compilada):
 npm run build && npm start
 ```
 
+### Servidor (systemd + Tailscale)
+
+Corre como servicio de usuario en `127.0.0.1:9140` y se publica solo dentro del tailnet:
+
+```bash
+cp novatasks.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now novatasks
+tailscale serve --bg --https=9140 http://127.0.0.1:9140
+```
+
+El servicio recompila la web al arrancar, así que para desplegar cambios basta con
+`git pull && systemctl --user restart novatasks`.
+
 Requiere Node 20.19+ (por eso `better-sqlite3` está fijado a la v12; la v13 exige Node 22).
 
 ## Estructura
