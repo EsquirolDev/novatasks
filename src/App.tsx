@@ -44,7 +44,7 @@ export default function App() {
 
       <div className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:px-12">
         <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
-        <main className="mt-12 sm:mt-16">
+        <main className="mt-5 sm:mt-6">
           {view === 'today' ? <Today key="today" version={version} /> : <Notes key="notes" version={version} />}
         </main>
       </div>
