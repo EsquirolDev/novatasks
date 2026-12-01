@@ -54,12 +54,12 @@ export default function App() {
 
 function Wordmark() {
   return (
-    <a href="/" className="nv-focusable flex items-baseline gap-2 rounded-xs" aria-label="NovaTasks, inicio">
-      <span className="flex items-center gap-[3px] font-display text-[22px] leading-none font-bold tracking-[-0.03em]">
-        nova
-        <span className="mt-[7px] inline-block size-[7px] rounded-[1px] bg-nova" />
+    // Mismo título que NovaHub: cuadrado Nova de 8px + nombre en display 800.
+    <a href="/" className="nv-focusable flex flex-none items-center gap-2.5 rounded-xs" aria-label="NovaTasks, inicio">
+      <span className="size-2 flex-none rounded-[1px] bg-nova" aria-hidden />
+      <span className="font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] text-ink max-[440px]:hidden">
+        NovaTasks
       </span>
-      <span className="font-mono text-[13px] text-ink-muted max-sm:hidden">tasks</span>
     </a>
   );
 }
