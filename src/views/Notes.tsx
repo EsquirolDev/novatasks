@@ -27,23 +27,14 @@ export function Notes({ version }: { version: number }) {
   }, [notes]);
 
   return (
-    <div className="grid gap-12 lg:grid-cols-12">
-      <header className="nv-enter lg:col-span-4">
-        <div className="lg:sticky lg:top-28">
-          <p className="nv-eyebrow">
-            <span className="nv-square" />
-            Aparcamiento
-            {notes && <span className="text-ink-subtle">· {notes.length} {notes.length === 1 ? 'idea' : 'ideas'}</span>}
-          </p>
-          <h1 className="mt-5 font-display text-[40px] leading-[44px] font-bold tracking-[-0.03em] text-ink sm:text-[48px] sm:leading-[52px]">
-            Ideas aparcadas
-          </h1>
-          <p className="mt-4 max-w-[40ch] text-lg leading-7 text-ink-muted">
-            Aquí esperan para que no te distraigan. Nada caduca y nada se pierde.
-          </p>
+    <div className="grid gap-12 lg:grid-cols-12 lg:gap-x-16">
+      <header className="lg:col-span-4">
+        <div className="lg:sticky lg:top-24">
+          <h1 className="nv-page-title">Ideas aparcadas</h1>
+          <p className="nv-lead mt-3">Aquí esperan para que no te distraigan. Nada caduca y nada se pierde.</p>
 
-          <div className="mt-8 flex items-center gap-3 rounded-sm border border-line-strong bg-raised px-3 transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-nova focus-within:shadow-[0_0_0_3px_var(--nova-soft)]">
-            <Icon name="search" className="text-ink-subtle" />
+          <div className="nv-field mt-8">
+            <Icon name="search" className="flex-none text-ink-subtle" />
             <label htmlFor="notes-q" className="sr-only">
               Buscar en el aparcamiento
             </label>
@@ -53,33 +44,43 @@ export function Notes({ version }: { version: number }) {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar en el aparcamiento"
-              className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-subtle focus:outline-none"
+              className="nv-input"
             />
           </div>
+          {notes && notes.length > 0 && (
+            <p className="nv-meta mt-3">
+              {notes.length} {notes.length === 1 ? 'idea' : 'ideas'}
+              {q ? ' coinciden' : ''}
+            </p>
+          )}
         </div>
       </header>
 
-      <section aria-label="Ideas" className="nv-enter nv-enter-2 lg:col-span-8">
-        {notes === null ? null : notes.length === 0 ? (
-          <div className="rounded-md border border-dashed border-line-strong/60 px-6 py-12 text-center">
-            <p className="font-display text-[21px] leading-7 font-semibold text-ink">
-              {q ? 'Nada coincide.' : 'Aparcamiento vacío.'}
-            </p>
-            <p className="mt-2 text-[15px] text-ink-muted">
+      <section aria-label="Ideas" className="lg:col-span-8">
+        {notes === null ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Cargando ideas">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="nv-skeleton h-14" />
+            ))}
+          </div>
+        ) : notes.length === 0 ? (
+          <div className="rounded-[var(--radius-panel)] bg-sunken px-6 py-10 sm:px-8">
+            <p className="nv-item-title">{q ? 'Nada coincide.' : 'Aparcamiento vacío.'}</p>
+            <p className="mt-1 text-ink-muted">
               {q
                 ? 'Prueba con otra palabra o borra la búsqueda.'
                 : 'Escribe cualquier idea en la barra de Nova y aparecerá aquí.'}
             </p>
           </div>
         ) : (
-          <div className="space-y-10">
+          <div className="space-y-12">
             {groups.map(([key, items]) => (
               <div key={key}>
-                <h2 className="nv-eyebrow mb-2 flex w-full items-center gap-3 border-b border-line pb-3 text-ink-subtle">
-                  {dayLabel(key)}
-                  <span className="ml-auto">{items.length}</span>
+                <h2 className="flex items-baseline justify-between gap-4 border-b border-line-strong pb-3">
+                  <span className="nv-section-title">{dayLabel(key)}</span>
+                  <span className="nv-meta font-sans">{items.length}</span>
                 </h2>
-                <ul>
+                <ul className="divide-y divide-line">
                   {items.map((n) => (
                     <NoteItem key={n.id} note={n} onChange={reload} />
                   ))}

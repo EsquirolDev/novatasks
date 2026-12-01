@@ -1,0 +1,14 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "brand",
+  "axes": "light/grotesk-heavy/warm",
+  "nav": "kept",
+  "signature": "the day sheet",
+  "prompt": "personal anti-procrastination task app",
+  "date": "2026-12-01"
+ }
+]

@@ -25,39 +25,46 @@ export function Tasks({ version }: { version: number }) {
   }
 
   return (
-    <div className="grid gap-12 lg:grid-cols-12">
-      <header className="nv-enter lg:col-span-4">
-        <div className="lg:sticky lg:top-28">
-          <p className="nv-eyebrow">
-            <span className="nv-square" />
-            Tareas
-            {tasks && <span className="text-ink-subtle">· {tasks.length} {tasks.length === 1 ? 'pendiente' : 'pendientes'}</span>}
-          </p>
-          <h1 className="mt-5 font-display text-[40px] leading-[44px] font-bold tracking-[-0.03em] text-ink sm:text-[48px] sm:leading-[52px]">
-            Cuando quieras
-          </h1>
-          <p className="mt-4 max-w-[40ch] text-lg leading-7 text-ink-muted">
-            Lo que le dices a Nova que es una tarea espera aquí. Pasa a «Hoy» solo lo que vayas a hacer hoy.
+    <div className="grid gap-12 lg:grid-cols-12 lg:gap-x-16">
+      <header className="lg:col-span-4">
+        <div className="lg:sticky lg:top-24">
+          <h1 className="nv-page-title">Tareas</h1>
+          <p className="nv-lead mt-3">
+            Lo que le dices a Nova que es una tarea espera aquí, sin fecha. Pasa a «Hoy» solo lo que vayas a hacer hoy.
           </p>
           <AddTask onAdded={load} />
         </div>
       </header>
 
-      <section aria-label="Tareas pendientes" className="nv-enter nv-enter-2 lg:col-span-8">
+      <section aria-labelledby="pending-h" className="lg:col-span-8">
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <h2 id="pending-h" className="nv-section-title">
+            Cuando quieras
+          </h2>
+          {tasks && (
+            <p className="nv-meta">
+              {tasks.length} {tasks.length === 1 ? 'pendiente' : 'pendientes'}
+            </p>
+          )}
+        </div>
         {error && (
-          <p className="nv-data mb-4 flex gap-2 text-danger" role="alert">
-            [!] <span className="font-sans font-normal">{error}</span>
+          <p className="nv-alert mb-4" role="alert">
+            {error}
           </p>
         )}
-        {tasks === null ? null : tasks.length === 0 ? (
-          <div className="rounded-md border border-dashed border-line-strong/60 px-6 py-12 text-center">
-            <p className="font-display text-[21px] leading-7 font-semibold text-ink">Nada pendiente.</p>
-            <p className="mt-2 text-[15px] text-ink-muted">
-              Escribe «tarea: …» en la barra de Nova, o cuéntaselo y ella decide.
-            </p>
+        {tasks === null ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Cargando tareas">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="nv-skeleton h-12" />
+            ))}
+          </div>
+        ) : tasks.length === 0 ? (
+          <div className="rounded-[var(--radius-panel)] bg-sunken px-6 py-10 sm:px-8">
+            <p className="nv-item-title">Nada pendiente.</p>
+            <p className="mt-1 text-ink-muted">Escribe «tarea: …» en la barra de Nova, o cuéntaselo y ella decide.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line border-y border-line-strong">
             {tasks.map((t) => (
               <TaskRow
                 key={t.id}
@@ -101,7 +108,7 @@ function TaskRow({
   }
 
   return (
-    <li className="group flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+    <li className="group flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
       <input id={id} type="checkbox" checked={false} onChange={onDone} className="nv-check" aria-label={`Marcar «${task.title}» como hecha`} />
       {editing ? (
         <form onSubmit={save} className="min-w-0 flex-1">
@@ -117,17 +124,17 @@ function TaskRow({
               }
             }}
             aria-label="Título de la tarea"
-            className="h-9 w-full rounded-xs border-b border-nova bg-transparent text-[15px] text-ink focus:outline-none"
+            className="nv-textfield"
           />
         </form>
       ) : (
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] leading-6 text-ink">{task.title}</p>
-          <p className="nv-data font-normal text-ink-subtle">{ago(task.created_at)}</p>
+          <p className="leading-6 text-ink">{task.title}</p>
+          <p className="nv-meta">Anotada {ago(task.created_at)}</p>
         </div>
       )}
-      <div className="ml-auto flex items-center gap-1">
-        <button type="button" onClick={onFocus} className="nv-btn nv-btn-ghost nv-btn-sm" aria-label={`Meter «${task.title}» en el foco de hoy`}>
+      <div className="ml-auto flex items-center gap-1 max-sm:w-full max-sm:pl-8">
+        <button type="button" onClick={onFocus} className="nv-btn nv-btn-ghost nv-btn-sm text-ink" aria-label={`Meter «${task.title}» en el foco de hoy`}>
           <Icon name="arrowRight" size={14} />
           A hoy
         </button>
@@ -163,8 +170,8 @@ function AddTask({ onAdded }: { onAdded: () => void }) {
 
   return (
     <form onSubmit={submit} className="mt-8">
-      <div className="flex items-center gap-3 rounded-sm border border-line-strong bg-raised px-3 transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-nova focus-within:shadow-[0_0_0_3px_var(--nova-soft)]">
-        <Icon name="plus" className="text-ink-subtle" />
+      <div className="nv-field">
+        <Icon name="plus" className="flex-none text-ink-subtle" />
         <label htmlFor="add-task" className="sr-only">
           Añadir tarea
         </label>
@@ -174,13 +181,13 @@ function AddTask({ onAdded }: { onAdded: () => void }) {
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Añadir tarea"
           autoComplete="off"
-          className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-subtle focus:outline-none"
+          className="nv-input"
         />
         {title.trim() && <kbd className="nv-kbd">↵</kbd>}
       </div>
       {error && (
-        <p className="nv-data mt-2 flex gap-2 text-danger" role="alert">
-          [!] <span className="font-sans font-normal">{error}</span>
+        <p className="nv-alert mt-2" role="alert">
+          {error}
         </p>
       )}
     </form>

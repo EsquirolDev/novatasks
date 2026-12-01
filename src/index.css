@@ -1,10 +1,18 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: brand (Nova) · redesign: full
+ * paper: oklch(96.9% 0.007 80) · accent: Nova #d63f0c / #ff7240 · display: Bricolage Grotesque · body: Instrument Sans
+ * nav: kept (top bar: wordmark, three tabs, status, theme) · signature: the day sheet, one task set large over five ruled lines · states: loading, empty, error, full
+ * axes: light/grotesk-heavy/warm · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: S, a list app reads like any list app; made the five ruled lines visible even when empty so the limit is the picture */
+/* Hallmark · dismissed 70 · «Has cerrado N de M» reads the day's tasks from /api/today, a real request, not a fake send */
+/* Hallmark · finish-review: subagent · 7 findings · 6 resolved 1 answered · the stock two-column on Tareas and Aparcamiento stays, their lists are short and the sheet belongs to Hoy */
+/* Hallmark · answered F3 · .display-xl in tokens.css is the Nova system copy, unused here; every head on these screens takes text-wrap: balance */
+
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/app-tokens.css';
 @import './styles/fonts.css';
 
-/* Tailwind habla en tokens Nova: bg-surface, text-ink-muted, border-line, bg-nova-soft…
-   Radios (rounded-xs/sm/md/lg) y fuentes (font-sans/mono) ya salen de tokens.css,
-   que no va en capa y gana a los valores por defecto de Tailwind. */
+/* Tailwind habla en tokens Nova: bg-surface, text-ink-muted, border-line, bg-nova-soft… */
 @theme inline {
   --color-*: initial;
   --color-transparent: transparent;
@@ -22,7 +30,6 @@
   --color-on-nova: var(--on-nova);
   --color-nova-ink: var(--nova-ink);
   --color-signal: var(--signal);
-  --color-signal-soft: var(--signal-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -32,65 +39,110 @@
   --font-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
 }
 
-html {
-  color-scheme: dark;
-  background: var(--surface);
+html,
+body {
+  overflow-x: clip;
 }
-html[data-theme='light'] {
+html {
   color-scheme: light;
+  background: var(--surface);
+  scroll-padding-top: var(--space-3xl);
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--text-body);
+  line-height: 1.55;
+  font-synthesis: none;
   background: var(--surface);
   color: var(--ink);
+  caret-color: var(--nova);
   -webkit-font-smoothing: antialiased;
 }
 ::selection {
   background: var(--nova-soft);
   color: var(--ink);
 }
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
 
 @layer components {
-  /* ── Firma Nova ─────────────────────────────────────────────── */
-  .nv-square {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 1px;
-    background: var(--nova);
-    flex: none;
+  /* ── Tipo ───────────────────────────────────────────────────── */
+  .nv-display {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    line-height: 1.02;
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    color: var(--ink);
+    max-width: 18ch;
   }
-  .nv-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .nv-page-title {
+    font-family: var(--font-display);
+    font-size: var(--text-page);
+    line-height: 1.08;
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    color: var(--ink);
+  }
+  .nv-section-title {
+    font-family: var(--font-display);
+    font-size: var(--text-section);
+    line-height: 1.15;
+    font-weight: var(--weight-display);
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .nv-item-title {
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    line-height: 1.25;
+    font-weight: var(--weight-display);
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .nv-lead {
+    font-size: var(--text-lead);
+    line-height: 1.5;
+    color: var(--ink-muted);
+    max-width: 52ch;
+  }
+  /* Etiquetas y metadatos: la fuente de texto, un paso menor, sin mayúsculas ni tracking */
+  .nv-label {
+    font-size: var(--text-ui);
+    line-height: 1.4;
+    font-weight: var(--weight-ui);
     color: var(--ink-muted);
   }
-  .nv-data {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    line-height: 16px;
-    font-weight: 500;
+  .nv-meta {
+    font-size: var(--text-meta);
+    line-height: 1.4;
+    color: var(--ink-subtle);
     font-variant-numeric: tabular-nums;
   }
-  .nv-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: var(--radius-full);
-    background: currentColor;
-    flex: none;
+  .nv-num {
+    font-variant-numeric: tabular-nums;
   }
-  .nv-dot-live {
-    animation: nv-breathe 3s ease-in-out infinite;
+  .nv-alert {
+    font-size: var(--text-ui);
+    line-height: 1.4;
+    color: var(--danger);
+  }
+  .nv-ok {
+    font-size: var(--text-ui);
+    line-height: 1.4;
+    color: var(--success);
   }
 
   /* ── Botones: un solo primario por vista ───────────────────── */
@@ -98,91 +150,92 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-2);
-    height: 38px;
-    padding: 0 var(--space-4);
-    border-radius: var(--radius-sm);
+    gap: var(--space-xs);
+    height: 40px;
+    padding: 0 var(--space-md);
+    border-radius: var(--radius-control);
     border: 1px solid transparent;
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 550;
+    font-size: var(--text-ui);
+    line-height: 1;
+    font-weight: var(--weight-ui);
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color var(--duration-fast) ease,
-      border-color var(--duration-fast) ease,
-      color var(--duration-fast) ease,
-      transform var(--duration-fast) ease,
-      box-shadow var(--duration-fast) ease;
-  }
-  .nv-btn:hover {
-    transform: translateY(-1px);
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
   }
   .nv-btn:active {
-    transform: translateY(0) scale(0.98);
+    transform: scale(0.98);
   }
   .nv-btn:disabled {
-    opacity: 0.45;
+    opacity: 0.55;
     cursor: not-allowed;
     transform: none;
   }
   .nv-btn-primary {
     background: var(--nova);
     color: var(--on-nova);
-    box-shadow: var(--shadow-sm);
   }
-  .nv-btn-primary:hover {
+  .nv-btn-primary:hover:not(:disabled) {
     background: var(--nova-ink);
-    box-shadow: var(--shadow-md);
+  }
+  .nv-btn-secondary {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .nv-btn-secondary:hover:not(:disabled) {
+    background: var(--surface-sunken);
   }
   .nv-btn-ghost {
     background: transparent;
     color: var(--ink-muted);
   }
-  .nv-btn-ghost:hover {
+  .nv-btn-ghost:hover:not(:disabled) {
     background: var(--surface-sunken);
     color: var(--ink);
   }
+  .nv-btn-danger {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .nv-btn-danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
   .nv-btn-sm {
     height: 32px;
-    padding: 0 var(--space-3);
-    font-size: 13px;
+    padding: 0 var(--space-sm);
+    font-size: var(--text-meta);
   }
   .nv-btn-icon {
-    width: 38px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-  }
-
-  /* ── Tarjetas ───────────────────────────────────────────────── */
-  .nv-card {
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    transition:
-      border-color var(--duration-fast) ease,
-      box-shadow var(--duration-fast) ease,
-      transform var(--duration-fast) ease;
   }
 
   /* ── Pestañas ───────────────────────────────────────────────── */
   .nv-tab {
     position: relative;
-    height: 38px;
-    padding: 0 var(--space-3);
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--space-xs);
     font-family: var(--font-sans);
-    font-size: 14px;
-    font-weight: 550;
+    font-size: var(--text-ui);
+    font-weight: var(--weight-ui);
     color: var(--ink-muted);
     background: none;
     border: 0;
-    border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+    white-space: nowrap;
+    transition: color var(--dur-micro) var(--ease-out);
   }
   .nv-tab:hover {
     color: var(--ink);
-    background: var(--surface-sunken);
   }
   .nv-tab[aria-current='page'] {
     color: var(--ink);
@@ -190,19 +243,115 @@ body {
   .nv-tab::after {
     content: '';
     position: absolute;
-    left: var(--space-3);
-    right: var(--space-3);
-    bottom: -13px;
+    left: var(--space-xs);
+    right: var(--space-xs);
+    bottom: -1px;
     height: 2px;
     background: var(--nova);
     transform: scaleX(0);
-    transition: transform var(--duration-base) ease;
+    transition: transform var(--dur-short) var(--ease-out);
   }
   .nv-tab[aria-current='page']::after {
     transform: scaleX(1);
   }
 
-  /* ── Casilla: el cuadrado Nova ──────────────────────────────── */
+  /* ── Campos: borde constante, el foco es un anillo ─────────── */
+  .nv-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 40px;
+    padding: 0 var(--space-sm);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+    transition: border-color var(--dur-micro) var(--ease-out);
+  }
+  .nv-field:hover {
+    border-color: var(--ink-subtle);
+  }
+  .nv-field:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+  }
+  .nv-input {
+    min-width: 0;
+    flex: 1;
+    height: 38px;
+    background: transparent;
+    font-size: var(--text-body);
+    color: var(--ink);
+    outline: none;
+  }
+  .nv-input {
+    text-overflow: ellipsis;
+  }
+  .nv-input::placeholder,
+  .nv-textarea::placeholder {
+    color: var(--ink-subtle);
+  }
+  .nv-textarea {
+    width: 100%;
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--ink);
+    resize: vertical;
+  }
+  .nv-textarea:focus-visible,
+  .nv-textfield:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+  }
+  .nv-textfield {
+    width: 100%;
+    height: 40px;
+    padding: 0 var(--space-sm);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+    font-size: var(--text-body);
+    color: var(--ink);
+  }
+  .nv-textfield::placeholder {
+    color: var(--ink-subtle);
+  }
+
+  /* ── La hoja del día: cinco renglones ──────────────────────── */
+  .nv-sheet {
+    border-top: 1px solid var(--line-strong);
+  }
+  .nv-sheet > li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    min-height: var(--line-row);
+    border-bottom: 1px solid var(--line);
+  }
+  /* El renglón libre: la propia línea es el borde del campo */
+  .nv-sheet > li.nv-sheet-add {
+    border-bottom-color: var(--line-strong);
+  }
+  .nv-field-line {
+    border-color: transparent;
+    background: transparent;
+    padding-left: 0;
+  }
+  .nv-field-line:hover {
+    border-color: transparent;
+  }
+  .nv-sheet-n {
+    flex: none;
+    width: 1.25rem;
+    font-size: var(--text-ui);
+    color: var(--ink-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Casilla ────────────────────────────────────────────────── */
   .nv-check {
     appearance: none;
     display: grid;
@@ -212,19 +361,23 @@ body {
     margin: 0;
     flex: none;
     border: 1.5px solid var(--line-strong);
-    border-radius: var(--radius-xs);
+    border-radius: 4px;
     background: var(--surface-raised);
     cursor: pointer;
     transition:
-      background-color var(--duration-fast) ease,
-      border-color var(--duration-fast) ease,
-      transform var(--duration-fast) ease;
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
   }
   .nv-check:hover {
     border-color: var(--nova);
   }
   .nv-check:active {
     transform: scale(0.9);
+  }
+  .nv-check:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
   .nv-check::after {
     content: '';
@@ -233,7 +386,7 @@ body {
     border-left: 2px solid var(--on-nova);
     border-bottom: 2px solid var(--on-nova);
     transform: translateY(-1px) rotate(-45deg) scale(0);
-    transition: transform var(--duration-base) cubic-bezier(0.3, 1.6, 0.5, 1);
+    transition: transform var(--dur-short) var(--ease-out);
   }
   .nv-check:checked {
     background: var(--nova);
@@ -242,32 +395,28 @@ body {
   .nv-check:checked::after {
     transform: translateY(-1px) rotate(-45deg) scale(1);
   }
-  .nv-check-lg {
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
-  }
-  .nv-check-lg::after {
-    width: 13px;
-    height: 7px;
-    border-width: 2.5px;
-  }
 
   .nv-kbd {
     display: inline-grid;
     place-content: center;
     min-width: 22px;
     height: 22px;
-    padding: 0 var(--space-1);
+    padding: 0 var(--space-2xs);
     border: 1px solid var(--line);
     border-bottom-width: 2px;
-    border-radius: var(--radius-xs);
+    border-radius: 4px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     color: var(--ink-subtle);
   }
 
-  /* Foco de teclado en todo lo interactivo */
+  /* Esqueleto de carga */
+  .nv-skeleton {
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
+  }
+
+  /* Foco de teclado en todo lo interactivo: instantáneo */
   .nv-btn:focus-visible,
   .nv-tab:focus-visible,
   .nv-check:focus-visible,
@@ -276,30 +425,16 @@ body {
     outline-offset: 2px;
   }
 
-  /* Entrada de vista: una vez al montar, nunca con el scroll */
-  .nv-enter {
-    animation: nv-enter var(--duration-slow) cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .nv-enter-2 {
-    animation-delay: 60ms;
-  }
-  .nv-enter-3 {
-    animation-delay: 120ms;
-  }
+  /* Una sola entrada al cambiar de tarea; visible sin JS y sin movimiento reducido */
   .nv-flash {
-    animation: nv-enter var(--duration-base) ease both;
+    animation: nv-in var(--dur-short) var(--ease-out) both;
   }
 }
 
-@keyframes nv-enter {
+@keyframes nv-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@keyframes nv-breathe {
-  50% {
-    opacity: 0.45;
+    transform: translateY(4px);
   }
 }
 
@@ -307,8 +442,8 @@ body {
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

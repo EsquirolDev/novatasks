@@ -1,0 +1,82 @@
+/* NovaTasks: superficies y escala propias encima del sistema Nova.
+   El naranja Nova y las fuentes vienen de tokens.css (no se tocan aquí);
+   este archivo cambia los neutros a papel cálido / grafito cálido y añade
+   la escala de espacio, tipo y movimiento de la app. */
+
+:root,
+[data-theme='light'] {
+  --surface: oklch(96.9% 0.007 80);
+  --surface-raised: oklch(98.9% 0.004 80);
+  --surface-sunken: oklch(93.6% 0.01 78);
+  --line: oklch(88.6% 0.011 76);
+  --line-strong: oklch(57% 0.013 70);
+  --ink: oklch(21% 0.012 60);
+  --ink-muted: oklch(43% 0.012 62);
+  --ink-subtle: oklch(49% 0.011 64);
+  --theme-color: oklch(96.9% 0.007 80);
+}
+
+[data-theme='dark'] {
+  --surface: oklch(18% 0.008 62);
+  --surface-raised: oklch(21.5% 0.009 62);
+  --surface-sunken: oklch(15.5% 0.007 62);
+  --line: oklch(29.5% 0.01 62);
+  --line-strong: oklch(56% 0.012 66);
+  --ink: oklch(93.5% 0.008 80);
+  --ink-muted: oklch(77% 0.01 72);
+  --ink-subtle: oklch(68% 0.01 70);
+  --theme-color: oklch(18% 0.008 62);
+}
+
+:root {
+  /* Tipo: escala fija de app (≈1.2) y un único tamaño de pantalla para la tarea de hoy. */
+  --text-meta: 0.8125rem;
+  --text-ui: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.125rem;
+  --text-title: 1.25rem;
+  --text-section: 1.5rem;
+  --text-page: 2.25rem;
+  --text-display: 3.5rem;
+  --tracking-display: -0.03em;
+  --weight-body: 400;
+  --weight-ui: 600;
+  --weight-display: 800;
+
+  /* Espacio */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --container: 1120px;
+  --line-row: 56px;
+
+  /* Forma */
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  /* Movimiento: solo estado */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+
+  --z-sticky-nav: 300;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --text-display: 2.25rem;
+    --text-page: 1.875rem;
+  }
+}
+@media (min-width: 40rem) and (max-width: 64rem) {
+  :root {
+    --text-display: 2.75rem;
+  }
+}

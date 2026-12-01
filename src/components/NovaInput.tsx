@@ -4,9 +4,9 @@ import { api } from '../api';
 import { Icon } from './Icon';
 
 const FEEDBACK: Record<CaptureResult['kind'], string> = {
-  task: 'Guardado como tarea · la tienes en «Tareas»',
-  note: 'Aparcado como idea · en «Aparcamiento»',
-  project_update: 'Punto de guardado actualizado',
+  task: 'Guardado como tarea. La tienes en «Tareas».',
+  note: 'Aparcado como idea en «Aparcamiento».',
+  project_update: 'Punto de guardado actualizado.',
 };
 
 type Feedback = { ok: boolean; text: string; n: number };
@@ -53,15 +53,11 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="nv-enter">
-      <label htmlFor="nova-capture" className="nv-eyebrow mb-3">
-        <span className="nv-square" />
-        Habla con Nova
-      </label>
-      <div className="group flex items-center gap-3 rounded-lg border border-line-strong bg-raised py-2 pr-2 pl-4 shadow-[var(--shadow-sm)] transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-nova focus-within:shadow-[0_0_0_3px_var(--nova-soft)] sm:pl-5">
-        <span className="font-mono text-sm font-medium text-nova-ink select-none" aria-hidden>
-          nova&nbsp;›
-        </span>
+    <form onSubmit={submit}>
+      <div className="nv-field min-h-14 gap-4 pr-2 pl-4 sm:pl-5">
+        <label htmlFor="nova-capture" className="flex-none font-display text-[17px] font-extrabold tracking-[-0.01em] text-nova-ink">
+          Nova
+        </label>
         <input
           id="nova-capture"
           ref={input}
@@ -70,20 +66,19 @@ export function NovaInput({ onCaptured }: { onCaptured: () => void }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Una idea, una tarea o dónde lo dejaste"
-          className="h-11 min-w-0 flex-1 bg-transparent text-[17px] text-ink placeholder:text-ink-subtle focus:outline-none"
+          className="nv-input h-12 text-[17px]"
         />
-        <kbd className="nv-kbd max-sm:hidden group-focus-within:hidden">/</kbd>
-        <button type="submit" disabled={!text.trim() || busy} className="nv-btn nv-btn-ghost nv-btn-sm" aria-label="Guardar con Nova">
+        <kbd className="nv-kbd max-sm:hidden" aria-label="Atajo: barra">/</kbd>
+        <button type="submit" disabled={!text.trim() || busy} className="nv-btn nv-btn-secondary nv-btn-sm" aria-label="Guardar con Nova">
           <Icon name="enter" />
-          <span className="max-sm:hidden">Guardar</span>
+          <span className="max-sm:hidden">{busy ? 'Guardando…' : 'Guardar'}</span>
         </button>
       </div>
 
-      <div className="mt-3 min-h-5 pl-1" aria-live="polite">
+      <div className="mt-2 min-h-5 pl-1" aria-live="polite">
         {feedback && (
-          <p key={feedback.n} className={`nv-flash nv-data flex items-center gap-2 ${feedback.ok ? 'text-success' : 'text-danger'}`}>
-            <span aria-hidden>{feedback.ok ? '[✓]' : '[!]'}</span>
-            <span className="font-sans text-sm font-normal text-ink-muted">{feedback.text}</span>
+          <p key={feedback.n} className={`nv-flash ${feedback.ok ? 'nv-ok' : 'nv-alert'}`}>
+            {feedback.text}
           </p>
         )}
       </div>

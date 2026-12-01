@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { MAX_ACTIVE_PROJECTS, MAX_FOCUS_TASKS, type Task, type TodayResponse } from '../../shared/types';
 import { ApiFailure, api } from '../api';
 import { Icon } from '../components/Icon';
@@ -13,54 +13,71 @@ export function Today({ version }: { version: number }) {
     load();
   }, [load, version]);
 
-  if (!data) return <div className="min-h-[60vh]" aria-busy="true" />;
+  if (!data) return <TodaySkeleton />;
 
   const focus = data.focus.filter((t) => t.status !== 'dropped');
   const top = focus.find((t) => t.status === 'open') ?? null;
   const doneCount = focus.filter((t) => t.status === 'done').length;
   const freeSlots = MAX_ACTIVE_PROJECTS - data.projects.length;
 
-  // Sin nada en el foco, la cabecera va pegada al resto: no hay nada que destacar.
-  const empty = focus.length === 0;
-
   return (
-    <div className={empty ? 'space-y-8 sm:space-y-10' : 'space-y-16 sm:space-y-20'}>
-      <TopTask task={top} date={data.date} total={focus.length} done={doneCount} onChange={load} />
+    <div className="grid gap-16 lg:grid-cols-12 lg:gap-x-16">
+      <div className="space-y-14 lg:col-span-7">
+        <TopTask task={top} date={data.date} total={focus.length} done={doneCount} onChange={load} />
 
-      <div className="grid gap-16 lg:grid-cols-12 lg:gap-12">
-        <section aria-labelledby="focus-h" className="nv-enter nv-enter-2 lg:col-span-7">
-          <SectionHead id="focus-h" title="Foco de hoy" meter={<Meter total={MAX_FOCUS_TASKS} items={focus} />} />
-          {focus.length > 0 && (
-            <ol className="divide-y divide-line border-b border-line">
-              {focus.map((t) => (
-                <FocusItem key={t.id} task={t} current={t === top} onChange={load} />
-              ))}
-            </ol>
-          )}
-          {focus.length < MAX_FOCUS_TASKS ? (
-            <AddFocus left={MAX_FOCUS_TASKS - focus.length} onAdded={load} />
-          ) : (
-            <p className="mt-4 text-sm text-ink-subtle">Foco lleno. Para meter otra, saca una con «Hoy no».</p>
-          )}
-        </section>
-
-        <section aria-labelledby="projects-h" className="nv-enter nv-enter-3 lg:col-span-5">
-          <SectionHead
-            id="projects-h"
-            title="Proyectos activos"
-            meter={<Meter total={MAX_ACTIVE_PROJECTS} used={data.projects.length} />}
-          />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-            {data.projects.map((p, i) => (
-              <ProjectCard key={p.id} slot={i + 1} project={p} onChange={load} />
-            ))}
-            {Array.from({ length: freeSlots }, (_, i) => (
-              <EmptySlot key={`slot-${i}`} slot={data.projects.length + i + 1} onCreated={load} />
-            ))}
+        <section aria-labelledby="focus-h">
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2 id="focus-h" className="nv-section-title">
+              Foco de hoy
+            </h2>
+            <p className="nv-meta">
+              {doneCount > 0 ? `Hechas: ${doneCount} de ${focus.length}` : `${focus.length} de ${MAX_FOCUS_TASKS}`}
+            </p>
           </div>
+          <Sheet focus={focus} top={top} onChange={load} />
+          {focus.length >= MAX_FOCUS_TASKS && (
+            <p className="nv-meta mt-3">Foco lleno. Para meter otra, saca una con «Hoy no».</p>
+          )}
         </section>
       </div>
+
+      <section aria-labelledby="projects-h" className="self-start rounded-[var(--radius-panel)] bg-sunken p-6 sm:p-8 lg:col-span-5">
+        <div className="mb-2 flex items-baseline justify-between gap-4">
+          <h2 id="projects-h" className="nv-section-title">
+            Proyectos activos
+          </h2>
+          <p className="nv-meta">
+            {data.projects.length} de {MAX_ACTIVE_PROJECTS}
+          </p>
+        </div>
+        <div className="divide-y divide-line">
+          {data.projects.map((p) => (
+            <ProjectCard key={p.id} project={p} onChange={load} />
+          ))}
+          {Array.from({ length: freeSlots }, (_, i) => (
+            <EmptySlot key={`slot-${i}`} slot={data.projects.length + i + 1} onCreated={load} />
+          ))}
+        </div>
+      </section>
     </div>
+  );
+}
+
+/** Cinco renglones, como una hoja de agenda: los que sobran se quedan en blanco. */
+function Sheet({ focus, top, onChange }: { focus: Task[]; top: Task | null; onChange: () => void }) {
+  const free = MAX_FOCUS_TASKS - focus.length;
+  return (
+    <ol className="nv-sheet">
+      {focus.map((t, i) => (
+        <FocusItem key={t.id} n={i + 1} task={t} current={t === top} onChange={onChange} />
+      ))}
+      {free > 0 && <AddFocus n={focus.length + 1} left={free} onAdded={onChange} />}
+      {Array.from({ length: Math.max(0, free - 1) }, (_, i) => (
+        <li key={`blank-${i}`} aria-hidden>
+          <span className="nv-sheet-n">{focus.length + i + 2}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -91,40 +108,36 @@ function TopTask({
   }
 
   let title: string;
-  let lede: string | null;
+  let lede: string;
   if (task) {
     title = task.title;
-    lede = 'Lo demás puede esperar a que termines esto.';
+    lede = 'Lo más importante de hoy. Lo demás puede esperar a que termines esto.';
   } else if (total > 0) {
     title = 'Hoy ya está.';
     lede = `Has cerrado ${done} de ${total}. Lo que quede, mañana, sin culpa.`;
   } else {
     title = 'Elige una sola cosa.';
-    lede = null;
+    lede = 'Escríbela en el primer renglón del foco o pásala desde «Tareas».';
   }
 
+  const day = longDay(date);
+
   return (
-    <section aria-labelledby="top-h" className="nv-enter">
-      <p className="nv-eyebrow">
-        <span className="nv-square" />
-        {task ? 'Lo más importante' : 'Hoy'}
-        <span className="text-ink-subtle">· {longDay(date)}</span>
-      </p>
-      <h1
-        id="top-h"
-        key={task?.id ?? title}
-        className="nv-flash mt-5 max-w-[22ch] font-display text-[40px] leading-[44px] font-bold tracking-[-0.03em] text-balance text-ink sm:text-[56px] sm:leading-[58px] lg:text-[64px] lg:leading-[64px]"
-      >
+    <section aria-labelledby="top-h">
+      <time dateTime={date} className="nv-label block text-ink-muted">
+        {day.charAt(0).toUpperCase() + day.slice(1)}
+      </time>
+      <h1 id="top-h" key={task?.id ?? title} className="nv-display nv-flash mt-4">
         {title}
       </h1>
-      {lede && <p className="mt-5 max-w-[56ch] text-lg leading-7 text-ink-muted">{lede}</p>}
+      <p className="nv-lead mt-4">{lede}</p>
       {task && (
         <div className="mt-8 flex flex-wrap gap-3 max-sm:flex-col">
           <button
             type="button"
             disabled={busy}
             onClick={() => run(() => api.updateTask(task.id, { status: 'done' }))}
-            className="nv-btn nv-btn-primary h-11 px-5 text-[15px]"
+            className="nv-btn nv-btn-primary"
           >
             <Icon name="check" size={18} />
             Marcar como hecha
@@ -133,7 +146,7 @@ function TopTask({
             type="button"
             disabled={busy}
             onClick={() => run(() => api.unfocus(task.id))}
-            className="nv-btn nv-btn-ghost h-11 border-line px-5 text-[15px]"
+            className="nv-btn nv-btn-secondary"
           >
             Hoy no
           </button>
@@ -143,7 +156,7 @@ function TopTask({
   );
 }
 
-function FocusItem({ task, current, onChange }: { task: Task; current: boolean; onChange: () => void }) {
+function FocusItem({ n, task, current, onChange }: { n: number; task: Task; current: boolean; onChange: () => void }) {
   const done = task.status === 'done';
   const id = `task-${task.id}`;
 
@@ -157,18 +170,18 @@ function FocusItem({ task, current, onChange }: { task: Task; current: boolean; 
   }
 
   return (
-    <li className="group flex min-h-14 items-center gap-4 py-2">
-      <span className="nv-data w-5 text-ink-subtle">0{task.focus_rank}</span>
+    <li className="group">
+      <span className="nv-sheet-n">{n}</span>
       <input id={id} type="checkbox" checked={done} onChange={toggle} className="nv-check" />
       <label
         htmlFor={id}
-        className={`flex-1 cursor-pointer py-1 text-[15px] leading-6 transition-colors duration-[var(--duration-fast)] ${
-          done ? 'text-ink-subtle line-through decoration-line-strong' : 'text-ink'
+        className={`min-w-0 flex-1 cursor-pointer py-3 leading-6 transition-colors duration-[var(--dur-micro)] ${
+          done ? 'text-ink-subtle line-through decoration-line-strong' : current ? 'font-semibold text-ink' : 'text-ink'
         }`}
       >
         {task.title}
       </label>
-      {current && <span className="nv-data text-nova">Ahora</span>}
+      {current && <span className="nv-meta font-semibold text-nova-ink">Ahora</span>}
       {!done && (
         <button
           type="button"
@@ -183,7 +196,7 @@ function FocusItem({ task, current, onChange }: { task: Task; current: boolean; 
   );
 }
 
-function AddFocus({ left, onAdded }: { left: number; onAdded: () => void }) {
+function AddFocus({ n, left, onAdded }: { n: number; left: number; onAdded: () => void }) {
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -201,10 +214,12 @@ function AddFocus({ left, onAdded }: { left: number; onAdded: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-2">
-      <div className="flex min-h-14 items-center gap-4">
-        <span className="w-5" aria-hidden />
-        <Icon name="plus" size={20} className="text-ink-subtle" />
+    <li className="nv-sheet-add flex-wrap">
+      <span className="nv-sheet-n" aria-hidden>
+        {n}
+      </span>
+      <form onSubmit={submit} className="nv-field nv-field-line min-w-0 flex-1">
+        <Icon name="plus" size={18} className="flex-none text-ink-subtle" />
         <label htmlFor="add-focus" className="sr-only">
           Añadir al foco de hoy
         </label>
@@ -212,57 +227,35 @@ function AddFocus({ left, onAdded }: { left: number; onAdded: () => void }) {
           id="add-focus"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={`Añadir al foco · quedan ${left}`}
+          placeholder={left === 1 ? 'Añadir al foco: queda un renglón' : `Añadir al foco: quedan ${left} renglones`}
           autoComplete="off"
-          className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-subtle focus:outline-none"
+          className="nv-input"
         />
         {title.trim() && <kbd className="nv-kbd">↵</kbd>}
-      </div>
+      </form>
       {error && (
-        <p className="nv-data mt-2 flex gap-2 text-danger" role="alert">
-          [!] <span className="font-sans font-normal">{error}</span>
+        <p className="nv-alert w-full pb-3 pl-9" role="alert">
+          {error}
         </p>
       )}
-    </form>
+    </li>
   );
 }
 
-function SectionHead({ id, title, meter }: { id: string; title: string; meter: ReactNode }) {
+function TodaySkeleton() {
   return (
-    <div className="mb-2 flex items-end justify-between gap-4 border-b border-line pb-4">
-      <h2 id={id} className="font-display text-[28px] leading-[34px] font-semibold tracking-[-0.015em] text-ink">
-        {title}
-      </h2>
-      {meter}
-    </div>
-  );
-}
-
-/** Cupo en cuadrados Nova: hecho = naranja, ocupado = lleno, libre = contorno. */
-function Meter({ total, items, used }: { total: number; items?: Task[]; used?: number }) {
-  const states = Array.from({ length: total }, (_, i) => {
-    if (items) {
-      const t = items[i];
-      return t ? (t.status === 'done' ? 'done' : 'used') : 'free';
-    }
-    return i < (used ?? 0) ? 'used' : 'free';
-  });
-  const taken = items ? items.length : (used ?? 0);
-  return (
-    <div className="flex items-center gap-3 pb-1.5" aria-label={`${taken} de ${total} ocupados`} role="img">
-      <span className="flex gap-1" aria-hidden>
-        {states.map((s, i) => (
-          <span
-            key={i}
-            className={`size-2 rounded-[1px] ${
-              s === 'done' ? 'bg-nova' : s === 'used' ? 'bg-ink-muted' : 'border border-line-strong'
-            }`}
-          />
-        ))}
-      </span>
-      <span className="nv-data text-ink-subtle" aria-hidden>
-        {taken}/{total}
-      </span>
+    <div className="grid gap-16 lg:grid-cols-12 lg:gap-x-16" aria-busy="true" aria-label="Cargando el día">
+      <div className="lg:col-span-7">
+        <div className="nv-skeleton h-5 w-48" />
+        <div className="nv-skeleton mt-5 h-14 w-4/5" />
+        <div className="nv-skeleton mt-5 h-5 w-3/5" />
+        <div className="mt-16 space-y-3">
+          {Array.from({ length: MAX_FOCUS_TASKS }, (_, i) => (
+            <div key={i} className="nv-skeleton h-10" />
+          ))}
+        </div>
+      </div>
+      <div className="nv-skeleton min-h-80 lg:col-span-5" />
     </div>
   );
 }

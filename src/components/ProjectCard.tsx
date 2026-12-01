@@ -4,7 +4,7 @@ import { ApiFailure, api } from '../api';
 import { ago } from '../time';
 import { Icon } from './Icon';
 
-export function ProjectCard({ project, slot, onChange }: { project: Project; slot: number; onChange: () => void }) {
+export function ProjectCard({ project, onChange }: { project: Project; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
 
   async function pause() {
@@ -18,19 +18,14 @@ export function ProjectCard({ project, slot, onChange }: { project: Project; slo
   }
 
   return (
-    <article className="nv-card flex flex-col gap-5 p-5 hover:border-line-strong sm:p-6">
+    <article className="py-6 first:pt-4 last:pb-0">
       <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="nv-data text-ink-subtle">0{slot}</p>
-          <h3 className="mt-2 font-display text-[21px] leading-7 font-semibold tracking-[-0.01em] text-ink">
-            {project.title}
-          </h3>
-        </div>
+        <h3 className="nv-item-title">{project.title}</h3>
         <button
           type="button"
           onClick={pause}
           disabled={busy}
-          className="nv-btn nv-btn-ghost nv-btn-sm -mt-1 -mr-2"
+          className="nv-btn nv-btn-ghost nv-btn-sm -mt-1 -mr-3"
           aria-label={`Pausar ${project.title}`}
         >
           <Icon name="pause" size={14} />
@@ -38,25 +33,25 @@ export function ProjectCard({ project, slot, onChange }: { project: Project; slo
         </button>
       </header>
 
-      <div>
-        <p className="nv-eyebrow text-[11px] text-ink-subtle">¿Dónde lo dejé?</p>
-        <p className={`mt-1.5 text-[15px] leading-6 ${project.save_point ? 'text-ink' : 'text-ink-subtle'}`}>
-          {project.save_point ?? 'Aún sin punto de guardado. Escribe «' + project.title.toLowerCase() + ': …» arriba.'}
-        </p>
-      </div>
-
-      {project.next_step && (
-        <div className="rounded-sm border-l-2 border-nova bg-nova-soft px-4 py-3">
-          <p className="nv-data flex items-center gap-2 text-nova-ink">
-            Micro-paso <span className="text-ink-subtle">·</span> 2 min
-          </p>
-          <p className="mt-1 text-[15px] leading-6 text-ink">{project.next_step}</p>
+      <dl className="mt-4 space-y-4">
+        <div>
+          <dt className="nv-label">¿Dónde lo dejé?</dt>
+          <dd className={`mt-1 leading-6 ${project.save_point ? 'text-ink' : 'text-ink-subtle'}`}>
+            {project.save_point ?? 'Aún sin punto de guardado. Escribe «' + project.title.toLowerCase() + ': …» en la barra de Nova.'}
+          </dd>
         </div>
-      )}
+        {project.next_step && (
+          <div>
+            <dt className="nv-label">Micro-paso de 2 minutos</dt>
+            <dd className="mt-1 flex gap-2 leading-6 font-semibold text-ink">
+              <Icon name="arrowRight" size={16} className="mt-1 flex-none text-nova-ink" />
+              {project.next_step}
+            </dd>
+          </div>
+        )}
+      </dl>
 
-      <p className="nv-data mt-auto border-t border-line pt-4 font-normal text-ink-subtle">
-        guardado {ago(project.updated_at)}
-      </p>
+      <p className="nv-meta mt-4">Guardado {ago(project.updated_at)}</p>
     </article>
   );
 }
@@ -81,31 +76,26 @@ export function EmptySlot({ slot, onCreated }: { slot: number; onCreated: () => 
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="flex min-h-48 flex-col justify-between gap-6 rounded-md border border-dashed border-line-strong/60 p-5 transition-colors duration-[var(--duration-fast)] focus-within:border-nova hover:border-line-strong sm:p-6"
-    >
-      <div>
-        <p className="nv-data text-ink-subtle">0{slot}</p>
-        <label htmlFor={id} className="mt-2 block font-display text-[21px] leading-7 font-semibold tracking-[-0.01em] text-ink-muted">
-          Hueco libre
-        </label>
-        <p className="mt-1.5 text-sm text-ink-subtle">Dos proyectos a la vez como mucho. Este está libre.</p>
-      </div>
-      <div className="flex items-center gap-2 border-b border-line pb-2 focus-within:border-nova">
-        <Icon name="plus" className="text-ink-subtle" />
+    <form onSubmit={submit} className="py-6 first:pt-4 last:pb-0">
+      <label htmlFor={id} className="nv-item-title block text-ink-muted">
+        Hueco libre
+      </label>
+      <p className="mt-1 text-ink-subtle">Dos proyectos a la vez como mucho. Este está libre.</p>
+      <div className="nv-field mt-4">
+        <Icon name="plus" className="flex-none text-ink-subtle" />
         <input
           id={id}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Activar un proyecto"
-          className="h-8 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-subtle focus:outline-none"
+          autoComplete="off"
+          className="nv-input"
         />
         {title.trim() && <kbd className="nv-kbd">↵</kbd>}
       </div>
       {error && (
-        <p className="nv-data -mt-3 flex gap-2 text-danger" role="alert">
-          [!] <span className="font-sans font-normal">{error}</span>
+        <p className="nv-alert mt-2" role="alert">
+          {error}
         </p>
       )}
     </form>
