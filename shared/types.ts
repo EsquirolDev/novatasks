@@ -84,6 +84,33 @@ export interface InboxItem {
   processed_at: string | null;
 }
 
+// ─── Correos del portafolio ────────────────────────────────────────────────
+
+/** pending = te toca contestar; replied = tu respuesta es lo último; dismissed = no hace falta. */
+export type ContactMailState = 'pending' | 'replied' | 'dismissed';
+
+export interface ContactMail {
+  id: number;
+  thread_id: string;
+  name: string;
+  email: string;
+  company: string | null;
+  message: string;
+  received_at: string;
+  last_in_at: string;
+  replied_at: string | null;
+  dismissed_at: string | null;
+  state: ContactMailState;
+  gmail_url: string; // abre el hilo en Gmail
+}
+
+export interface MailOverview {
+  configured: boolean; // false = sin GMAIL_USER / GMAIL_APP_PASSWORD (o no es tu cuenta)
+  last_sync: string | null; // última revisión de Gmail que fue bien
+  error: string | null; // por qué falló la última revisión
+  mails: ContactMail[]; // pendientes primero, luego el resto; del más nuevo al más viejo
+}
+
 // ─── Respuestas de la API ──────────────────────────────────────────────────
 
 export interface TodayResponse {

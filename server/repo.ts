@@ -2,7 +2,7 @@
 // Cada persona tiene su propia base de datos: createRepo(db) da las funciones
 // de acceso ligadas a ella (ver auth.ts → repoFor).
 import type Database from 'better-sqlite3';
-import type { InboxKind, InboxSource, Note, Project, ProjectStatus, Task, TaskStatus } from '../shared/types';
+import type { ContactMail, ContactMailState, InboxKind, InboxSource, Note, Project, ProjectStatus, Task, TaskStatus } from '../shared/types';
 import { MAX_FOCUS_TASKS } from '../shared/types';
 import { nowIso } from './db';
 
@@ -219,7 +219,46 @@ export function createRepo(db: Database.Database) {
     db.prepare('UPDATE inbox SET kind = ?, target_id = ?, processed_at = ? WHERE id = ?').run(kind, target_id, nowIso(), id);
   }
 
+  // ─── Correos del portafolio ────────────────────────────────────────────────
+
+  type MailRow = Omit<ContactMail, 'state' | 'gmail_url'>;
+
+  /** Guarda (o actualiza) el hilo tal como está en Gmail. No toca el descarte manual. */
+  function upsertContactMail(m: Omit<MailRow, 'id' | 'dismissed_at'> & { synced_at: string }): void {
+    db.prepare(
+      `INSERT INTO contact_mails (thread_id, name, email, company, message, received_at, last_in_at, replied_at, synced_at)
+       VALUES (@thread_id, @name, @email, @company, @message, @received_at, @last_in_at, @replied_at, @synced_at)
+       ON CONFLICT(thread_id) DO UPDATE SET
+         name = excluded.name, email = excluded.email, company = excluded.company, message = excluded.message,
+         received_at = excluded.received_at, last_in_at = excluded.last_in_at,
+         replied_at = excluded.replied_at, synced_at = excluded.synced_at`,
+    ).run(m);
+  }
+
+  function mailState(m: MailRow): ContactMailState {
+    // Si te vuelve a escribir después de contestar o descartar, vuelve a estar pendiente.
+    if (m.replied_at && m.replied_at >= m.last_in_at) return 'replied';
+    if (m.dismissed_at && m.dismissed_at >= m.last_in_at) return 'dismissed';
+    return 'pending';
+  }
+
+  function listContactMails(gmailUrl: (threadId: string) => string): ContactMail[] {
+    const rows = db.prepare('SELECT * FROM contact_mails ORDER BY received_at DESC').all() as MailRow[];
+    const mails = rows.map((m) => ({ ...m, state: mailState(m), gmail_url: gmailUrl(m.thread_id) }));
+    return [...mails.filter((m) => m.state === 'pending'), ...mails.filter((m) => m.state !== 'pending')];
+  }
+
+  function dismissContactMail(id: number, dismissed: boolean): void {
+    const { changes } = db
+      .prepare('UPDATE contact_mails SET dismissed_at = ? WHERE id = ?')
+      .run(dismissed ? nowIso() : null, id);
+    if (!changes) throw new DomainError('NOT_FOUND', 'Este correo ya no existe', 404);
+  }
+
   return {
+    upsertContactMail,
+    listContactMails,
+    dismissContactMail,
     listProjects,
     getProject,
     createProject,

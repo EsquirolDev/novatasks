@@ -14,6 +14,7 @@ try {
 
 const { DomainError } = await import('./repo');
 const { routes } = await import('./routes');
+const { startMailSync } = await import('./mail');
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL ?? 'info' },
@@ -101,3 +102,4 @@ if (existsSync(dist)) {
 }
 
 await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? '0.0.0.0' });
+startMailSync(app.log);

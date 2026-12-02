@@ -88,4 +88,23 @@ CREATE TABLE IF NOT EXISTS inbox (
   processed_at  TEXT
 );
 
+-- ─── Correos del formulario del portafolio ────────────────────────────────
+-- Los rellena server/mail.ts leyendo Gmail por IMAP: un hilo por mensaje del
+-- formulario. Está pendiente si la otra persona escribió después de tu última
+-- respuesta (y no lo descartaste con «No hace falta contestar»).
+CREATE TABLE IF NOT EXISTS contact_mails (
+  id            INTEGER PRIMARY KEY,
+  thread_id     TEXT    NOT NULL UNIQUE,  -- X-GM-THRID de Gmail
+  name          TEXT    NOT NULL,
+  email         TEXT    NOT NULL,
+  company       TEXT,
+  message       TEXT    NOT NULL,
+  received_at   TEXT    NOT NULL,         -- llegada del formulario
+  last_in_at    TEXT    NOT NULL,         -- último mensaje de la otra persona
+  replied_at    TEXT,                     -- tu última respuesta enviada desde Gmail
+  dismissed_at  TEXT,                     -- «No hace falta contestar»
+  synced_at     TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS contact_mails_received ON contact_mails(received_at);
+
 PRAGMA user_version = 1;

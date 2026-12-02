@@ -1,4 +1,4 @@
-import type { ApiError, AuthResponse, AuthStatus, CaptureResult, DailyBriefing, Note, NovaChatMessage, NovaChatReply, Project, Task, TodayResponse } from '../shared/types';
+import type { ApiError, AuthResponse, AuthStatus, CaptureResult, DailyBriefing, MailOverview, Note, NovaChatMessage, NovaChatReply, Project, Task, TodayResponse } from '../shared/types';
 
 /** Todo fallo de la API llega como ApiFailure con un mensaje en castellano listo para mostrar. */
 export class ApiFailure extends Error {
@@ -99,6 +99,10 @@ export const api = {
   unfocus: (id: number) => request<Task>('DELETE', `/tasks/${id}/focus`),
   focus: (id: number) => request<Task>('POST', `/tasks/${id}/focus`),
   pendingTasks: () => request<Task[]>('GET', '/tasks/pending'),
+
+  mail: () => request<MailOverview>('GET', '/mail'),
+  syncMail: () => request<MailOverview>('POST', '/mail/sync', undefined, 90_000),
+  dismissMail: (id: number, dismissed: boolean) => request<MailOverview>('PATCH', `/mail/${id}`, { dismissed }),
 
   notes: (q = '') => request<Note[]>('GET', `/notes?q=${encodeURIComponent(q)}`),
   updateNote: (id: number, patch: { title?: string | null; content?: string }) =>

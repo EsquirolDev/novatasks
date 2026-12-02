@@ -69,6 +69,7 @@ server/
   repo.ts      acceso a datos (createRepo(db), uno por cuenta)
   nova.ts      clasificación de capturas + briefing (Claude vía `claude -p`, con reglas simples de respaldo)
   routes.ts    API REST
+  mail.ts      correos del portafolio: lee Gmail por IMAP y guarda qué has contestado
   index.ts     Fastify (+ sirve dist/ en producción)
 shared/
   types.ts     tipos compartidos API ↔ web
@@ -114,6 +115,28 @@ Todas las rutas piden sesión (si no, 401 `UNAUTHENTICATED`) salvo `/api/health`
 | PATCH/DELETE   | `/api/notes/:id`         | editar / eliminar una idea                                      |
 | POST           | `/api/notes/:id/nova`    | `{ messages }` → Nova propone (y afina) una tarea para la idea  |
 | POST           | `/api/notes/:id/to-task` | `{ title, focus?, keep_note? }` → convierte la idea en tarea    |
+| GET            | `/api/mail`              | correos del portafolio: pendientes, contestados y última revisión |
+| POST           | `/api/mail/sync`         | revisa Gmail ahora (como mucho 6 veces por minuto)              |
+| PATCH          | `/api/mail/:id`          | `{ dismissed }` → «No hace falta contestar» o volver a pendientes |
+
+## Correos del portafolio
+
+El formulario de [portafolio.novaasist.dev](https://portafolio.novaasist.dev/) envía cada mensaje desde
+`contacto@novaasist.dev` a Gmail. `server/mail.ts` lee Gmail por IMAP cada 2 minutos (solo lectura: no marca,
+mueve ni borra nada), busca esos correos en «Todos» y, para cada hilo, mira si lo último es tuyo
+(**contestado**) o de la otra persona (**pendiente**). Si te vuelve a escribir después de contestar, vuelve a
+pendientes. En «Hoy» salen arriba los pendientes, con «Contestar en Gmail» (abre el hilo) y «No hace falta
+contestar»; debajo, plegados, los resueltos.
+
+Para activarlo, en el `.env`:
+
+```bash
+GMAIL_USER=tu.correo@gmail.com
+GMAIL_APP_PASSWORD=abcd efgh ijkl mnop   # https://myaccount.google.com/apppasswords
+```
+
+Solo lo ve la cuenta de NovaTasks con ese mismo correo (o la de `MAIL_ACCOUNT`). Se guarda en la tabla
+`contact_mails` de su base de datos.
 
 ## Nova (LLM)
 

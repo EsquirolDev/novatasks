@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { LIMITS, type AuthResponse, type AuthStatus, type TodayResponse, type User } from '../shared/types';
 import * as auth from './auth';
 import { today } from './db';
+import * as mail from './mail';
 import * as nova from './nova';
 import type { Repo } from './repo';
 
@@ -35,6 +36,8 @@ const optionalText = (max: number, long: string) =>
 
 const title = text(LIMITS.title, 'Falta el título', `El título no puede pasar de ${LIMITS.title} caracteres`);
 const savePoint = optionalText(LIMITS.savePoint, `El punto de guardado no puede pasar de ${LIMITS.savePoint} caracteres`);
+
+const MailPatch = z.object({ dismissed: z.boolean({ error: 'Falta «dismissed»' }) });
 
 const IdParams = z.object({ id: z.coerce.number({ error: 'Identificador no válido' }).int().positive('Identificador no válido') });
 
@@ -221,6 +224,23 @@ export async function routes(app: FastifyInstance) {
   app.delete('/api/notes/:id', async (req, reply) => {
     req.repo.deleteNote(id(req.params));
     return reply.code(204).send();
+  });
+
+  // Correos del formulario del portafolio (leídos de Gmail, ver mail.ts)
+  app.get('/api/mail', async (req) => mail.overview(req.user!.id));
+  app.post('/api/mail/sync', async (req) => {
+    if (mail.overview(req.user!.id).configured) {
+      auth.throttle(`mail-sync:${req.user!.id}`, 6, MIN);
+      await mail.syncNow(req.log);
+    }
+    return mail.overview(req.user!.id);
+  });
+  app.patch('/api/mail/:id', async (req, reply) => {
+    if (!mail.overview(req.user!.id).configured) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'Los correos del portafolio no están activados' });
+    }
+    req.repo.dismissContactMail(id(req.params), MailPatch.parse(req.body ?? {}).dismissed);
+    return mail.overview(req.user!.id);
   });
 
   // Conversar con Nova sobre una idea para convertirla en tarea

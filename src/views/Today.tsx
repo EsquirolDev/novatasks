@@ -3,6 +3,7 @@ import { LIMITS, MAX_ACTIVE_PROJECTS, MAX_FOCUS_TASKS, type Task } from '../../s
 import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
+import { ContactMails } from '../components/ContactMails';
 import { DoneProjects, EmptySlot, PausedProjects, ProjectCard } from '../components/ProjectCard';
 import { useAction, useLoad } from '../hooks';
 import { longDay } from '../time';
@@ -50,26 +51,29 @@ export function Today({ version }: { version: number }) {
         </section>
       </div>
 
-      <section aria-labelledby="projects-h" className="min-w-0 self-start rounded-[var(--radius-panel)] bg-sunken p-5 sm:p-8 lg:col-span-5">
-        <div className="mb-2 flex items-baseline justify-between gap-4">
-          <h2 id="projects-h" className="nv-section-title">
-            Proyectos activos
-          </h2>
-          <p className="nv-meta whitespace-nowrap">
-            {projects.length} de {MAX_ACTIVE_PROJECTS}
-          </p>
-        </div>
-        <div className="divide-y divide-line">
-          {projects.map((p) => (
-            <ProjectCard key={p.id} project={p} onChange={load} />
-          ))}
-          {Array.from({ length: freeSlots }, (_, i) => (
-            <EmptySlot key={`slot-${i}`} slot={projects.length + i + 1} paused={data.paused ?? []} onCreated={load} />
-          ))}
-        </div>
-        <PausedProjects projects={data.paused ?? []} canResume={freeSlots > 0} onChange={load} />
-        <DoneProjects projects={data.done ?? []} onChange={load} />
-      </section>
+      <div className="min-w-0 space-y-8 self-start lg:col-span-5">
+        <section aria-labelledby="projects-h" className="rounded-[var(--radius-panel)] bg-sunken p-5 sm:p-8">
+          <div className="mb-2 flex items-baseline justify-between gap-4">
+            <h2 id="projects-h" className="nv-section-title">
+              Proyectos activos
+            </h2>
+            <p className="nv-meta whitespace-nowrap">
+              {projects.length} de {MAX_ACTIVE_PROJECTS}
+            </p>
+          </div>
+          <div className="divide-y divide-line">
+            {projects.map((p) => (
+              <ProjectCard key={p.id} project={p} onChange={load} />
+            ))}
+            {Array.from({ length: freeSlots }, (_, i) => (
+              <EmptySlot key={`slot-${i}`} slot={projects.length + i + 1} paused={data.paused ?? []} onCreated={load} />
+            ))}
+          </div>
+          <PausedProjects projects={data.paused ?? []} canResume={freeSlots > 0} onChange={load} />
+          <DoneProjects projects={data.done ?? []} onChange={load} />
+        </section>
+        <ContactMails version={version} />
+      </div>
     </div>
   );
 }
