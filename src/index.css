@@ -500,7 +500,8 @@ p {
       inset: auto 0 0 0;
       z-index: var(--z-sticky-nav);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-auto-columns: 1fr; /* una columna por pestaña (3, o 4 con «Correos») */
+      grid-auto-flow: column;
       gap: 0;
       height: calc(var(--line-row) + env(safe-area-inset-bottom));
       padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

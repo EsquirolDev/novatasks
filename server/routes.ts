@@ -243,6 +243,14 @@ export async function routes(app: FastifyInstance) {
     return mail.overview(req.user!.id);
   });
 
+  app.delete('/api/mail/:id', async (req, reply) => {
+    if (!mail.overview(req.user!.id).configured) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'Los correos del portafolio no están activados' });
+    }
+    req.repo.deleteContactMail(id(req.params));
+    return reply.code(204).send();
+  });
+
   // Conversar con Nova sobre una idea para convertirla en tarea
   app.post('/api/notes/:id/nova', async (req) =>
     nova.chatAboutNote(req.repo, id(req.params), NovaChat.parse(req.body ?? {}).messages),

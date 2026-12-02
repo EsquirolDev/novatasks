@@ -75,7 +75,7 @@ shared/
   types.ts     tipos compartidos API ↔ web
 src/
   components/  NovaInput, ProjectCard, NoteItem
-  views/       Auth (entrar / crear cuenta), Today (Hoy), Tasks (Tareas), Notes (Aparcamiento)
+  views/       Auth (entrar / crear cuenta), Today (Hoy), Tasks (Tareas), Notes (Aparcamiento), Mail (Correos)
 data/          users.db + users/<id>.db (ignorada por git)
 ```
 
@@ -118,6 +118,7 @@ Todas las rutas piden sesión (si no, 401 `UNAUTHENTICATED`) salvo `/api/health`
 | GET            | `/api/mail`              | correos del portafolio: pendientes, contestados y última revisión |
 | POST           | `/api/mail/sync`         | revisa Gmail ahora (como mucho 6 veces por minuto)              |
 | PATCH          | `/api/mail/:id`          | `{ dismissed }` → «No hace falta contestar» o volver a pendientes |
+| DELETE         | `/api/mail/:id`          | elimina el correo de NovaTasks (no de Gmail); no vuelve a salir |
 
 ## Correos del portafolio
 
@@ -125,8 +126,9 @@ El formulario de [portafolio.novaasist.dev](https://portafolio.novaasist.dev/) e
 `contacto@novaasist.dev` a Gmail. `server/mail.ts` lee Gmail por IMAP cada 2 minutos (solo lectura: no marca,
 mueve ni borra nada), busca esos correos en «Todos» y, para cada hilo, mira si lo último es tuyo
 (**contestado**) o de la otra persona (**pendiente**). Si te vuelve a escribir después de contestar, vuelve a
-pendientes. En «Hoy» salen arriba los pendientes, con «Contestar en Gmail» (abre el hilo) y «No hace falta
-contestar»; debajo, plegados, los resueltos.
+pendientes. Se ven en la pestaña **«Correos»** (con el número de pendientes; solo aparece si tu cuenta tiene
+Gmail conectado): arriba los pendientes, con «Contestar en Gmail» (abre el hilo) y «No hace falta contestar»;
+debajo, los resueltos. La papelera elimina un correo de NovaTasks para siempre (en Gmail se queda tal cual).
 
 Para activarlo, en el `.env`:
 

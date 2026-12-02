@@ -100,6 +100,7 @@ export interface ContactMail {
   last_in_at: string;
   replied_at: string | null;
   dismissed_at: string | null;
+  deleted_at: string | null;
   state: ContactMailState;
   gmail_url: string; // abre el hilo en Gmail
 }

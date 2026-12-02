@@ -5,17 +5,19 @@ import { Icon } from './components/Icon';
 import { LoadError } from './components/LoadError';
 import { NovaInput } from './components/NovaInput';
 import { Auth } from './views/Auth';
+import { Mail } from './views/Mail';
 import { Notes } from './views/Notes';
 import { Tasks } from './views/Tasks';
 import { Today } from './views/Today';
 
-type View = 'today' | 'tasks' | 'notes';
+type View = 'today' | 'tasks' | 'notes' | 'mail';
 type Theme = 'dark' | 'light';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'today', label: 'Hoy' },
   { id: 'tasks', label: 'Tareas' },
   { id: 'notes', label: 'Aparcamiento' },
+  { id: 'mail', label: 'Correos' },
 ];
 
 type Session =
@@ -97,6 +99,23 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [view, setView] = useState<View>('today');
   // Se incrementa tras cada captura para que la vista activa recargue.
   const [version, setVersion] = useState(0);
+  // «Correos» solo aparece si esta cuenta tiene Gmail conectado; el número son los pendientes.
+  const [mailVersion, setMailVersion] = useState(0);
+  const [mail, setMail] = useState<{ pending: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api.mail().then(
+        (o) => alive && setMail(o.configured ? { pending: o.mails.filter((m) => m.state === 'pending').length } : null),
+        () => {}, // sin red: se queda lo último que se supo
+      );
+    load();
+    const id = setInterval(() => !document.hidden && load(), 60_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [version, mailVersion]);
 
   // Al volver a la pestaña (o tras medianoche con ella abierta) los datos pueden ser viejos:
   // otra pestaña, Discord o la voz pudieron cambiar algo. Recarga si ha pasado un rato.
@@ -119,7 +138,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
     <div className="flex min-h-dvh flex-col">
       <Header>
         <nav aria-label="Vistas" className="nv-nav">
-          {NAV.map((n) => (
+          {NAV.filter((n) => n.id !== 'mail' || mail).map((n) => (
             <button
               key={n.id}
               type="button"
@@ -128,6 +147,11 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
               className="nv-tab"
             >
               {n.label}
+              {n.id === 'mail' && mail && mail.pending > 0 && (
+                <span className="nv-meta ml-1.5 font-semibold text-nova-ink" aria-label={`, ${mail.pending} sin contestar`}>
+                  {mail.pending}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -145,8 +169,10 @@ function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
             <Today key="today" version={version} />
           ) : view === 'tasks' ? (
             <Tasks key="tasks" version={version} />
-          ) : (
+          ) : view === 'notes' ? (
             <Notes key="notes" version={version} />
+          ) : (
+            <Mail key="mail" version={version} onChange={() => setMailVersion((v) => v + 1)} />
           )}
         </main>
       </div>

@@ -102,6 +102,7 @@ export const api = {
 
   mail: () => request<MailOverview>('GET', '/mail'),
   syncMail: () => request<MailOverview>('POST', '/mail/sync', undefined, 90_000),
+  deleteMail: (id: number) => request<void>('DELETE', `/mail/${id}`),
   dismissMail: (id: number, dismissed: boolean) => request<MailOverview>('PATCH', `/mail/${id}`, { dismissed }),
 
   notes: (q = '') => request<Note[]>('GET', `/notes?q=${encodeURIComponent(q)}`),

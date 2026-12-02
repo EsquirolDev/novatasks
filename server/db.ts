@@ -28,7 +28,13 @@ export const usersDb = open(resolve(DATA_DIR, 'users.db'), USERS_SCHEMA);
 export const userDbPath = (userId: number) => resolve(DATA_DIR, 'users', `${userId}.db`);
 
 /** Datos de una persona: proyectos, tareas, ideas y bandeja (esquema de schema.sql). */
-export const openUserDb = (userId: number) => open(userDbPath(userId), SCHEMA);
+export function openUserDb(userId: number): Database.Database {
+  const db = open(userDbPath(userId), SCHEMA);
+  // Columnas añadidas después de crear la tabla (CREATE TABLE IF NOT EXISTS no las añade).
+  const mailCols = (db.prepare('PRAGMA table_info(contact_mails)').all() as { name: string }[]).map((c) => c.name);
+  if (!mailCols.includes('deleted_at')) db.exec('ALTER TABLE contact_mails ADD COLUMN deleted_at TEXT');
+  return db;
+}
 
 /** Día local 'YYYY-MM-DD' según TZ (por defecto Europe/Madrid). */
 export function today(): string {

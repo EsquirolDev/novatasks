@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS contact_mails (
   last_in_at    TEXT    NOT NULL,         -- último mensaje de la otra persona
   replied_at    TEXT,                     -- tu última respuesta enviada desde Gmail
   dismissed_at  TEXT,                     -- «No hace falta contestar»
+  deleted_at    TEXT,                     -- eliminado en NovaTasks (Gmail no se toca); no vuelve a salir
   synced_at     TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS contact_mails_received ON contact_mails(received_at);

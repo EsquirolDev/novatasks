@@ -224,7 +224,7 @@ export function createRepo(db: Database.Database) {
   type MailRow = Omit<ContactMail, 'state' | 'gmail_url'>;
 
   /** Guarda (o actualiza) el hilo tal como está en Gmail. No toca el descarte manual. */
-  function upsertContactMail(m: Omit<MailRow, 'id' | 'dismissed_at'> & { synced_at: string }): void {
+  function upsertContactMail(m: Omit<MailRow, 'id' | 'dismissed_at' | 'deleted_at'> & { synced_at: string }): void {
     db.prepare(
       `INSERT INTO contact_mails (thread_id, name, email, company, message, received_at, last_in_at, replied_at, synced_at)
        VALUES (@thread_id, @name, @email, @company, @message, @received_at, @last_in_at, @replied_at, @synced_at)
@@ -243,20 +243,31 @@ export function createRepo(db: Database.Database) {
   }
 
   function listContactMails(gmailUrl: (threadId: string) => string): ContactMail[] {
-    const rows = db.prepare('SELECT * FROM contact_mails ORDER BY received_at DESC').all() as MailRow[];
+    const rows = db
+      .prepare('SELECT * FROM contact_mails WHERE deleted_at IS NULL ORDER BY received_at DESC')
+      .all() as MailRow[];
     const mails = rows.map((m) => ({ ...m, state: mailState(m), gmail_url: gmailUrl(m.thread_id) }));
     return [...mails.filter((m) => m.state === 'pending'), ...mails.filter((m) => m.state !== 'pending')];
   }
 
   function dismissContactMail(id: number, dismissed: boolean): void {
     const { changes } = db
-      .prepare('UPDATE contact_mails SET dismissed_at = ? WHERE id = ?')
+      .prepare('UPDATE contact_mails SET dismissed_at = ? WHERE id = ? AND deleted_at IS NULL')
       .run(dismissed ? nowIso() : null, id);
+    if (!changes) throw new DomainError('NOT_FOUND', 'Este correo ya no existe', 404);
+  }
+
+  /** Lo quita de NovaTasks para siempre (la fila queda marcada para que Gmail no lo vuelva a traer). */
+  function deleteContactMail(id: number): void {
+    const { changes } = db
+      .prepare('UPDATE contact_mails SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(nowIso(), id);
     if (!changes) throw new DomainError('NOT_FOUND', 'Este correo ya no existe', 404);
   }
 
   return {
     upsertContactMail,
+    deleteContactMail,
     listContactMails,
     dismissContactMail,
     listProjects,
