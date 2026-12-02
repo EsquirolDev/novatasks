@@ -67,6 +67,12 @@ export function createRepo(db: Database.Database) {
     return getProject(id)!;
   });
 
+  /** Borra el proyecto y su historial. Sus tareas e ideas se quedan, sin proyecto. */
+  function deleteProject(id: number): void {
+    const { changes } = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+    if (!changes) throw new DomainError('NOT_FOUND', 'Este proyecto ya no existe', 404);
+  }
+
   /** Traduce el RAISE del trigger a un error de dominio con los activos actuales. */
   function withActiveLimit<T>(fn: () => T): T {
     try {
@@ -231,6 +237,7 @@ export function createRepo(db: Database.Database) {
     createNote,
     getNote,
     updateNote,
+    deleteProject,
     deleteNote,
     noteToTask,
     createInbox,

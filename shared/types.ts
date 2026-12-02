@@ -90,6 +90,7 @@ export interface TodayResponse {
   date: string;
   projects: Project[]; // activos (máx. 2)
   paused: Project[]; // en pausa, del más reciente al más antiguo
+  done: Project[]; // completados, del más reciente al más antiguo
   focus: Task[]; // foco de hoy ordenado por rango (máx. 5)
 }
 

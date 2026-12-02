@@ -7,9 +7,14 @@ import { Icon } from './Icon';
 
 export function ProjectCard({ project, onChange }: { project: Project; onChange: () => void }) {
   const { run, busy, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
 
   async function pause() {
     if (await run(() => api.updateProject(project.id, { status: 'paused' }), 'No se pudo pausar el proyecto.')) onChange();
+  }
+
+  async function complete() {
+    if (await run(() => api.updateProject(project.id, { status: 'done' }), 'No se pudo completar el proyecto.')) onChange();
   }
 
   return (
@@ -18,18 +23,44 @@ export function ProjectCard({ project, onChange }: { project: Project; onChange:
         <h3 className="nv-item-title nv-user min-w-0" dir="auto">
           {project.title}
         </h3>
-        <button
-          type="button"
-          onClick={pause}
-          disabled={busy}
-          className="nv-btn nv-btn-ghost nv-btn-sm -my-3 -mr-3 flex-none"
-          aria-label={`Pausar «${project.title}»`}
-          title="Deja libre su hueco. Lo retomas cuando quieras desde «En pausa», con su punto de guardado"
-        >
-          <Icon name="pause" size={14} />
-          Pausar
-        </button>
+        {!confirming && (
+          <div className="-my-3 -mr-3 flex flex-none items-center">
+            <button
+              type="button"
+              onClick={complete}
+              disabled={busy}
+              className="nv-btn nv-btn-ghost nv-btn-sm"
+              aria-label={`Completar «${project.title}»`}
+              title="Lo das por terminado: deja libre su hueco y pasa a «Completados»"
+            >
+              <Icon name="check" size={14} />
+              Completar
+            </button>
+            <button
+              type="button"
+              onClick={pause}
+              disabled={busy}
+              className="nv-btn nv-btn-ghost nv-btn-sm"
+              aria-label={`Pausar «${project.title}»`}
+              title="Deja libre su hueco. Lo retomas cuando quieras desde «En pausa», con su punto de guardado"
+            >
+              <Icon name="pause" size={14} />
+              Pausar
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              disabled={busy}
+              className="nv-btn nv-btn-ghost nv-btn-icon"
+              aria-label={`Eliminar «${project.title}»`}
+              title="Eliminar"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </div>
+        )}
       </header>
+      {confirming && <ConfirmDelete project={project} onCancel={() => setConfirming(false)} onDeleted={onChange} />}
 
       <dl className="mt-4 space-y-4">
         <div>
@@ -156,10 +187,15 @@ export function PausedProjects({ projects, canResume, onChange }: { projects: Pr
 
 function PausedRow({ project, canResume, onChange }: { project: Project; canResume: boolean; onChange: () => void }) {
   const { run, busy, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
 
   async function resume() {
     await run(() => api.updateProject(project.id, { status: 'active' }), 'No se pudo retomar el proyecto.');
     onChange();
+  }
+
+  async function complete() {
+    if (await run(() => api.updateProject(project.id, { status: 'done' }), 'No se pudo completar el proyecto.')) onChange();
   }
 
   return (
@@ -173,24 +209,158 @@ function PausedRow({ project, canResume, onChange }: { project: Project; canResu
             {project.save_point ? `Lo dejaste en: ${project.save_point}` : `Pausado ${ago(project.updated_at)}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={resume}
-          disabled={!canResume || busy}
-          aria-describedby={canResume ? undefined : 'paused-full'}
-          aria-label={`Retomar «${project.title}»`}
-          title={canResume ? 'Vuelve a activos con su punto de guardado' : 'Pausa antes un proyecto activo'}
-          className="nv-btn nv-btn-ghost nv-btn-sm -mr-3 flex-none"
-        >
-          <Icon name="play" size={13} />
-          {busy ? 'Retomando…' : 'Retomar'}
-        </button>
+        {!confirming && (
+          <div className="-mr-3 flex flex-none items-center">
+            <button
+              type="button"
+              onClick={resume}
+              disabled={!canResume || busy}
+              aria-describedby={canResume ? undefined : 'paused-full'}
+              aria-label={`Retomar «${project.title}»`}
+              title={canResume ? 'Vuelve a activos con su punto de guardado' : 'Pausa antes un proyecto activo'}
+              className="nv-btn nv-btn-ghost nv-btn-sm"
+            >
+              <Icon name="play" size={13} />
+              {busy ? 'Retomando…' : 'Retomar'}
+            </button>
+            <button
+              type="button"
+              onClick={complete}
+              disabled={busy}
+              aria-label={`Completar «${project.title}»`}
+              title="Completar"
+              className="nv-btn nv-btn-ghost nv-btn-icon"
+            >
+              <Icon name="check" size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              disabled={busy}
+              aria-label={`Eliminar «${project.title}»`}
+              title="Eliminar"
+              className="nv-btn nv-btn-ghost nv-btn-icon"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </div>
+        )}
       </div>
+      {confirming && <ConfirmDelete project={project} onCancel={() => setConfirming(false)} onDeleted={onChange} />}
       {error && (
         <p className="nv-alert mt-1" role="alert">
           {error}
         </p>
       )}
     </li>
+  );
+}
+
+/** Proyectos terminados: plegados por defecto para no robar foco; se pueden reabrir o eliminar. */
+export function DoneProjects({ projects, onChange }: { projects: Project[]; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (projects.length === 0) return null;
+
+  return (
+    <section aria-labelledby="done-h" className="mt-8 border-t border-line-strong pt-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 id="done-h" className="nv-label text-ink">
+          Completados
+        </h3>
+        <button type="button" onClick={() => setOpen(!open)} className="nv-btn nv-btn-ghost nv-btn-sm -mr-3" aria-expanded={open}>
+          {open ? 'Ocultar' : `Ver ${projects.length}`}
+        </button>
+      </div>
+      {open && (
+        <ul className="mt-2 divide-y divide-line">
+          {projects.map((p) => (
+            <DoneRow key={p.id} project={p} onChange={onChange} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function DoneRow({ project, onChange }: { project: Project; onChange: () => void }) {
+  const { run, busy, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
+
+  async function reopen() {
+    if (await run(() => api.updateProject(project.id, { status: 'paused' }), 'No se pudo reabrir el proyecto.')) onChange();
+  }
+
+  return (
+    <li className="py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p dir="auto" className="nv-user leading-6 font-semibold text-ink-muted line-through decoration-ink-subtle">
+            {project.title}
+          </p>
+          <p className="nv-meta">Completado {ago(project.updated_at)}</p>
+        </div>
+        {!confirming && (
+          <div className="-mr-3 flex flex-none items-center">
+            <button
+              type="button"
+              onClick={reopen}
+              disabled={busy}
+              aria-label={`Reabrir «${project.title}»`}
+              title="Vuelve a «En pausa» con su punto de guardado"
+              className="nv-btn nv-btn-ghost nv-btn-sm"
+            >
+              <Icon name="refresh" size={13} />
+              {busy ? 'Reabriendo…' : 'Reabrir'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              disabled={busy}
+              aria-label={`Eliminar «${project.title}»`}
+              title="Eliminar"
+              className="nv-btn nv-btn-ghost nv-btn-icon"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </div>
+        )}
+      </div>
+      {confirming && <ConfirmDelete project={project} onCancel={() => setConfirming(false)} onDeleted={onChange} />}
+      {error && (
+        <p className="nv-alert mt-1" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Confirmación en línea antes de borrar: el proyecto y su historial se pierden; tareas e ideas no. */
+function ConfirmDelete({ project, onCancel, onDeleted }: { project: Project; onCancel: () => void; onDeleted: () => void }) {
+  const { run, busy, error } = useAction();
+
+  async function remove() {
+    if (await run(() => api.deleteProject(project.id), 'No se pudo eliminar el proyecto.')) onDeleted();
+  }
+
+  return (
+    <div className="mt-3" role="alert">
+      <p className="text-sm text-ink-muted">
+        ¿Eliminar «{project.title}» y su historial? No se puede deshacer. Sus tareas e ideas se quedan, sin proyecto.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={remove} disabled={busy} className="nv-btn nv-btn-danger nv-btn-sm">
+          {busy ? 'Eliminando…' : 'Eliminar proyecto'}
+        </button>
+        <button type="button" onClick={onCancel} className="nv-btn nv-btn-ghost nv-btn-sm" autoFocus>
+          Cancelar
+        </button>
+      </div>
+      {error && (
+        <p className="nv-alert mt-2" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

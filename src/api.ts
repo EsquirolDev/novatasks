@@ -92,6 +92,7 @@ export const api = {
   createProject: (title: string, status: Project['status'] = 'active') =>
     request<Project>('POST', '/projects', { title, status }),
   updateProject: (id: number, patch: Partial<Project>) => request<Project>('PATCH', `/projects/${id}`, patch),
+  deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
 
   createTask: (title: string, focus = true) => request<Task>('POST', '/tasks', { title, focus }),
   updateTask: (id: number, patch: Partial<Task>) => request<Task>('PATCH', `/tasks/${id}`, patch),

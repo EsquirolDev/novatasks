@@ -173,6 +173,7 @@ export async function routes(app: FastifyInstance) {
       date,
       projects: req.repo.listProjects('active'),
       paused: req.repo.listProjects('paused'),
+      done: req.repo.listProjects('done'),
       focus: req.repo.getFocus(date),
     };
   });
@@ -196,6 +197,10 @@ export async function routes(app: FastifyInstance) {
     reply.code(201).send(req.repo.createProject(NewProject.parse(req.body ?? {}))),
   );
   app.patch('/api/projects/:id', async (req) => req.repo.updateProject(id(req.params), ProjectPatch.parse(req.body ?? {})));
+  app.delete('/api/projects/:id', async (req, reply) => {
+    req.repo.deleteProject(id(req.params));
+    return reply.code(204).send();
+  });
 
   // Tareas
   app.get('/api/tasks', async (req) => req.repo.listTasks(StatusQuery(TaskStatus).parse(req.query).status));
