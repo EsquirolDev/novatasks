@@ -11,17 +11,22 @@ try {
   /* sin .env: valores por defecto */
 }
 
-const { DomainError, listProjects } = await import('./repo');
+const { DomainError } = await import('./repo');
 const { routes } = await import('./routes');
 
-const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 256 * 1024 });
+const app = Fastify({
+  logger: { level: process.env.LOG_LEVEL ?? 'info' },
+  bodyLimit: 256 * 1024,
+  // Tailscale serve hace de proxy desde 127.0.0.1: así req.ip es la IP real (límite de intentos).
+  trustProxy: '127.0.0.1',
+});
 
-app.setErrorHandler((err, _req, reply) => {
+app.setErrorHandler((err, req, reply) => {
   if (err instanceof DomainError) {
     return reply.code(err.status).send({
       error: err.code,
       message: err.message,
-      ...(err.code === 'MAX_ACTIVE_PROJECTS' && { active: listProjects('active') }),
+      ...(err.code === 'MAX_ACTIVE_PROJECTS' && req.repo && { active: req.repo.listProjects('active') }),
     });
   }
   // Entrada no válida: el primer problema, en castellano.

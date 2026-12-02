@@ -1,4 +1,4 @@
-import type { ApiError, CaptureResult, DailyBriefing, Note, NovaChatMessage, NovaChatReply, Project, Task, TodayResponse } from '../shared/types';
+import type { ApiError, AuthResponse, AuthStatus, CaptureResult, DailyBriefing, Note, NovaChatMessage, NovaChatReply, Project, Task, TodayResponse } from '../shared/types';
 
 /** Todo fallo de la API llega como ApiFailure con un mensaje en castellano listo para mostrar. */
 export class ApiFailure extends Error {
@@ -40,6 +40,9 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
   }
   if (res.status === 204) return undefined as T;
 
+  // Sesión caducada o cerrada en otra pestaña: la app vuelve a la pantalla de entrada.
+  if (res.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event(SESSION_LOST));
+
   // Un proxy caído devuelve HTML, no JSON: se trata como error del servidor.
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok || data === null) {
@@ -55,6 +58,9 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
   }
   return data as T;
 }
+
+/** Se lanza en `window` cuando la API responde que no hay sesión. */
+export const SESSION_LOST = 'novatasks:session-lost';
 
 const sentence = (s: string) => (/[.!?…»]$/.test(s) ? s : `${s}.`);
 
@@ -75,6 +81,12 @@ export function errorText(err: unknown, action?: string, { retryHint = true } = 
 }
 
 export const api = {
+  me: () => request<AuthStatus>('GET', '/auth/me'),
+  login: (email: string, password: string) => request<AuthResponse>('POST', '/auth/login', { email, password }),
+  register: (input: { name: string; email: string; password: string }) =>
+    request<AuthResponse>('POST', '/auth/register', input),
+  logout: () => request<void>('POST', '/auth/logout'),
+
   today: () => request<TodayResponse>('GET', '/today'),
   capture: (text: string) => request<CaptureResult>('POST', '/inbox', { text, source: 'web' }, NOVA_TIMEOUT_MS),
   briefing: () => request<DailyBriefing>('GET', '/daily-briefing', undefined, NOVA_TIMEOUT_MS),

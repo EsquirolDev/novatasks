@@ -14,7 +14,29 @@ export const LIMITS = {
   title: 200, // tareas, proyectos y títulos de ideas
   text: 5000, // capturas y contenido de ideas
   savePoint: 1000, // punto de guardado y micro-paso
+  name: 80, // nombre de la cuenta
+  email: 254,
+  passwordMin: 8,
+  passwordMax: 200,
 } as const;
+
+// ─── Cuentas ───────────────────────────────────────────────────────────────
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  user: User;
+}
+
+export interface AuthStatus {
+  user: User | null;
+  registration: boolean; // ¿se pueden crear cuentas nuevas?
+}
 
 export interface Project {
   id: number;

@@ -33,13 +33,31 @@ El servicio recompila la web al arrancar, así que para desplegar cambios basta 
 
 Requiere Node 20.19+ (por eso `better-sqlite3` está fijado a la v12; la v13 exige Node 22).
 
+## Cuentas
+
+Hay que entrar para usar NovaTasks. Cada cuenta tiene **su propia base de datos**:
+
+- `data/users.db`: cuentas (correo, nombre, contraseña con scrypt y sal propia) y sesiones abiertas.
+- `data/users/<id>.db`: proyectos, tareas, ideas y bandeja de esa cuenta, con el esquema de `schema.sql`. Las
+  reglas duras (2 proyectos activos, foco de 5) son por persona sin tocar ningún trigger, y una cuenta no puede
+  llegar a los datos de otra.
+
+La sesión es una cookie `httpOnly` (`SameSite=Lax`, `Secure` en producción) que dura 30 días desde el último uso;
+en `users.db` solo se guarda el SHA-256 del token. Entrar admite 8 intentos por correo cada 15 min (y 30 por IP);
+crear cuentas, 5 por IP cada hora. `REGISTRATION=closed` cierra el registro.
+
+**Datos de antes de las cuentas:** la primera cuenta que se registra se queda el contenido de
+`data/novatasks.db`, que se renombra a `novatasks.db.migrado-a-usuario-<id>` (no se borra).
+
 ## Estructura
 
 ```
 server/
-  schema.sql   esquema SQLite (las reglas duras viven aquí)
-  db.ts        conexión + "hoy" en la zona horaria local
-  repo.ts      acceso a datos
+  schema.sql   esquema de los datos de cada cuenta (las reglas duras viven aquí)
+  users.sql    esquema de cuentas y sesiones
+  db.ts        conexiones + "hoy" en la zona horaria local
+  auth.ts      contraseñas, sesiones, límite de intentos y base de datos de cada cuenta
+  repo.ts      acceso a datos (createRepo(db), uno por cuenta)
   nova.ts      clasificación de capturas + briefing (Claude vía `claude -p`, con reglas simples de respaldo)
   routes.ts    API REST
   index.ts     Fastify (+ sirve dist/ en producción)
@@ -47,8 +65,8 @@ shared/
   types.ts     tipos compartidos API ↔ web
 src/
   components/  NovaInput, ProjectCard, NoteItem
-  views/       Today (Hoy), Tasks (Tareas), Notes (Aparcamiento)
-data/          novatasks.db (ignorada por git)
+  views/       Auth (entrar / crear cuenta), Today (Hoy), Tasks (Tareas), Notes (Aparcamiento)
+data/          users.db + users/<id>.db (ignorada por git)
 ```
 
 ## Modelo de datos
@@ -69,8 +87,14 @@ Reglas garantizadas por la propia base de datos:
 
 ## API
 
+Todas las rutas piden sesión (si no, 401 `UNAUTHENTICATED`) salvo `/api/health` y `/api/auth/*`.
+
 | Método         | Ruta                     | Descripción                                                     |
 | -------------- | ------------------------ | --------------------------------------------------------------- |
+| GET            | `/api/auth/me`           | `{ user, registration }`; `user` es null sin sesión             |
+| POST           | `/api/auth/register`     | `{ name, email, password }` → crea la cuenta y abre sesión      |
+| POST           | `/api/auth/login`        | `{ email, password }` → abre sesión (cookie `nt_session`)       |
+| POST           | `/api/auth/logout`       | cierra la sesión de este navegador                              |
 | POST           | `/api/inbox`             | `{ text, source? }` → Nova crea tarea, nota o punto de guardado |
 | GET            | `/api/today`             | proyectos activos y en pausa + foco de hoy                      |
 | GET            | `/api/daily-briefing`    | JSON; `?format=text` devuelve el mensaje para Discord           |

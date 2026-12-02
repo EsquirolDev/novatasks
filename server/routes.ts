@@ -1,9 +1,23 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { LIMITS, type TodayResponse } from '../shared/types';
+import { LIMITS, type AuthResponse, type AuthStatus, type TodayResponse, type User } from '../shared/types';
+import * as auth from './auth';
 import { today } from './db';
 import * as nova from './nova';
-import * as repo from './repo';
+import type { Repo } from './repo';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Cuenta con sesión abierta (null en las rutas públicas sin sesión). */
+    user: User | null;
+    /** Datos de esa cuenta. Solo existe en las rutas protegidas. */
+    repo: Repo;
+  }
+  interface FastifyContextConfig {
+    /** Ruta accesible sin sesión. */
+    public?: boolean;
+  }
+}
 
 // ─── Validación de entrada ─────────────────────────────────────────────────
 // Todo lo que llega se comprueba aquí: un cuerpo raro responde 400 con un
@@ -66,68 +80,141 @@ const ToTask = z.object({ title, focus: z.boolean().default(false), keep_note: z
 const NotesQuery = z.object({ q: z.string().max(LIMITS.title).optional() });
 const StatusQuery = <T extends z.ZodType>(status: T) => z.object({ status: status.optional() });
 
+// Cuentas
+const email = z
+  .string({ error: 'Escribe tu correo' })
+  .trim()
+  .min(1, 'Escribe tu correo')
+  .max(LIMITS.email, 'Ese correo es demasiado largo')
+  .pipe(z.email({ error: 'Ese correo no parece válido' }));
+const Register = z.object({
+  name: text(LIMITS.name, 'Escribe tu nombre', `El nombre no puede pasar de ${LIMITS.name} caracteres`),
+  email,
+  password: z
+    .string({ error: 'Elige una contraseña' })
+    .min(LIMITS.passwordMin, `La contraseña necesita al menos ${LIMITS.passwordMin} caracteres`)
+    .max(LIMITS.passwordMax, `La contraseña no puede pasar de ${LIMITS.passwordMax} caracteres`),
+});
+const Login = z.object({
+  email,
+  password: z.string({ error: 'Escribe tu contraseña' }).min(1, 'Escribe tu contraseña').max(LIMITS.passwordMax),
+});
+
 const id = (params: unknown) => IdParams.parse(params).id;
 
+const sessionToken = (req: FastifyRequest) => auth.readCookie(req.headers.cookie, auth.SESSION_COOKIE);
+
+function startSession(req: FastifyRequest, reply: FastifyReply, user: User) {
+  // Si ya había una sesión en este navegador, se cierra: nunca quedan dos.
+  auth.deleteSession(sessionToken(req));
+  reply.header('set-cookie', auth.sessionCookie(auth.createSession(user.id, req.headers['user-agent'])));
+}
+
+const MIN = 60_000;
+
 export async function routes(app: FastifyInstance) {
-  app.get('/api/health', async () => ({ ok: true }));
+  app.decorateRequest('user', null);
+  app.decorateRequest('repo', null as unknown as Repo);
+
+  // Toda ruta de la API pide sesión salvo las marcadas como públicas.
+  app.addHook('onRequest', async (req, reply) => {
+    req.user = auth.userForSession(sessionToken(req));
+    if (req.user) req.repo = auth.repoFor(req.user.id);
+    else if (!req.routeOptions.config.public) {
+      return reply.code(401).send({ error: 'UNAUTHENTICATED', message: 'Tu sesión ha caducado. Vuelve a entrar' });
+    }
+  });
+
+  app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }));
+
+  // ─── Cuentas ─────────────────────────────────────────────────────────────
+  app.get('/api/auth/me', { config: { public: true } }, async (req): Promise<AuthStatus> => ({
+    user: req.user,
+    registration: auth.registrationOpen(),
+  }));
+
+  app.post('/api/auth/register', { config: { public: true } }, async (req, reply): Promise<AuthResponse> => {
+    auth.throttle(`register:${req.ip}`, 5, 60 * MIN);
+    const body = Register.parse(req.body ?? {});
+    const user = await auth.register(body);
+    startSession(req, reply, user);
+    reply.code(201);
+    return { user };
+  });
+
+  app.post('/api/auth/login', { config: { public: true } }, async (req, reply): Promise<AuthResponse> => {
+    const body = Login.parse(req.body ?? {});
+    const byEmail = `login:${body.email.toLowerCase()}`;
+    auth.throttle(`login-ip:${req.ip}`, 30, 15 * MIN);
+    auth.throttle(byEmail, 8, 15 * MIN);
+    const user = await auth.login(body.email, body.password);
+    auth.resetThrottle(byEmail);
+    startSession(req, reply, user);
+    return { user };
+  });
+
+  app.post('/api/auth/logout', { config: { public: true } }, async (req, reply) => {
+    auth.deleteSession(sessionToken(req));
+    return reply.header('set-cookie', auth.clearedCookie()).code(204).send();
+  });
 
   // Panel "Hoy"
-  app.get('/api/today', async (): Promise<TodayResponse> => {
+  app.get('/api/today', async (req): Promise<TodayResponse> => {
     const date = today();
     return {
       date,
-      projects: repo.listProjects('active'),
-      paused: repo.listProjects('paused'),
-      focus: repo.getFocus(date),
+      projects: req.repo.listProjects('active'),
+      paused: req.repo.listProjects('paused'),
+      focus: req.repo.getFocus(date),
     };
   });
 
   // Barra "Hablar con Nova" (también la usarán Hermes y el ESP)
   app.post('/api/inbox', async (req) => {
     const body = Inbox.parse(req.body ?? {});
-    return nova.capture(body.text, body.source);
+    return nova.capture(req.repo, body.text, body.source);
   });
 
   // Briefing matutino para Hermes: ?format=text devuelve texto plano
   app.get<{ Querystring: { format?: string } }>('/api/daily-briefing', async (req, reply) => {
-    const briefing = await nova.dailyBriefing();
+    const briefing = await nova.dailyBriefing(req.repo);
     if (req.query.format === 'text') return reply.type('text/plain; charset=utf-8').send(briefing.text);
     return briefing;
   });
 
   // Proyectos
-  app.get('/api/projects', async (req) => repo.listProjects(StatusQuery(ProjectStatus).parse(req.query).status));
+  app.get('/api/projects', async (req) => req.repo.listProjects(StatusQuery(ProjectStatus).parse(req.query).status));
   app.post('/api/projects', async (req, reply) =>
-    reply.code(201).send(repo.createProject(NewProject.parse(req.body ?? {}))),
+    reply.code(201).send(req.repo.createProject(NewProject.parse(req.body ?? {}))),
   );
-  app.patch('/api/projects/:id', async (req) => repo.updateProject(id(req.params), ProjectPatch.parse(req.body ?? {})));
+  app.patch('/api/projects/:id', async (req) => req.repo.updateProject(id(req.params), ProjectPatch.parse(req.body ?? {})));
 
   // Tareas
-  app.get('/api/tasks', async (req) => repo.listTasks(StatusQuery(TaskStatus).parse(req.query).status));
+  app.get('/api/tasks', async (req) => req.repo.listTasks(StatusQuery(TaskStatus).parse(req.query).status));
   app.post('/api/tasks', async (req, reply) => {
     const body = NewTask.parse(req.body ?? {});
-    const task = body.focus ? repo.createFocusTask(body, today()) : repo.createTask(body);
+    const task = body.focus ? req.repo.createFocusTask(body, today()) : req.repo.createTask(body);
     return reply.code(201).send(task);
   });
-  app.get('/api/tasks/pending', async () => repo.listPendingTasks(today()));
-  app.patch('/api/tasks/:id', async (req) => repo.updateTask(id(req.params), TaskPatch.parse(req.body ?? {})));
-  app.post('/api/tasks/:id/focus', async (req) => repo.addToFocus(id(req.params), today()));
-  app.delete('/api/tasks/:id/focus', async (req) => repo.removeFromFocus(id(req.params)));
+  app.get('/api/tasks/pending', async (req) => req.repo.listPendingTasks(today()));
+  app.patch('/api/tasks/:id', async (req) => req.repo.updateTask(id(req.params), TaskPatch.parse(req.body ?? {})));
+  app.post('/api/tasks/:id/focus', async (req) => req.repo.addToFocus(id(req.params), today()));
+  app.delete('/api/tasks/:id/focus', async (req) => req.repo.removeFromFocus(id(req.params)));
 
   // Notas / Aparcamiento de ideas
-  app.get('/api/notes', async (req) => repo.listNotes(NotesQuery.parse(req.query).q));
-  app.post('/api/notes', async (req, reply) => reply.code(201).send(repo.createNote(NewNote.parse(req.body ?? {}))));
-  app.patch('/api/notes/:id', async (req) => repo.updateNote(id(req.params), NotePatch.parse(req.body ?? {})));
+  app.get('/api/notes', async (req) => req.repo.listNotes(NotesQuery.parse(req.query).q));
+  app.post('/api/notes', async (req, reply) => reply.code(201).send(req.repo.createNote(NewNote.parse(req.body ?? {}))));
+  app.patch('/api/notes/:id', async (req) => req.repo.updateNote(id(req.params), NotePatch.parse(req.body ?? {})));
   app.delete('/api/notes/:id', async (req, reply) => {
-    repo.deleteNote(id(req.params));
+    req.repo.deleteNote(id(req.params));
     return reply.code(204).send();
   });
 
   // Conversar con Nova sobre una idea para convertirla en tarea
   app.post('/api/notes/:id/nova', async (req) =>
-    nova.chatAboutNote(id(req.params), NovaChat.parse(req.body ?? {}).messages),
+    nova.chatAboutNote(req.repo, id(req.params), NovaChat.parse(req.body ?? {}).messages),
   );
   app.post('/api/notes/:id/to-task', async (req, reply) =>
-    reply.code(201).send(repo.noteToTask(id(req.params), ToTask.parse(req.body ?? {}), today())),
+    reply.code(201).send(req.repo.noteToTask(id(req.params), ToTask.parse(req.body ?? {}), today())),
   );
 }

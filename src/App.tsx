@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { User } from '../shared/types';
+import { api, errorText, SESSION_LOST } from './api';
 import { Icon } from './components/Icon';
+import { LoadError } from './components/LoadError';
 import { NovaInput } from './components/NovaInput';
+import { Auth } from './views/Auth';
 import { Notes } from './views/Notes';
 import { Tasks } from './views/Tasks';
 import { Today } from './views/Today';
@@ -14,7 +18,83 @@ const NAV: { id: View; label: string }[] = [
   { id: 'notes', label: 'Aparcamiento' },
 ];
 
+type Session =
+  | { state: 'loading' }
+  | { state: 'error'; message: string }
+  | { state: 'out'; registration: boolean; expired: boolean }
+  | { state: 'in'; user: User };
+
 export default function App() {
+  const [session, setSession] = useState<Session>({ state: 'loading' });
+
+  async function check() {
+    try {
+      const me = await api.me();
+      setSession(
+        me.user ? { state: 'in', user: me.user } : { state: 'out', registration: me.registration, expired: false },
+      );
+    } catch (err) {
+      setSession({ state: 'error', message: errorText(err) });
+    }
+  }
+
+  useEffect(() => {
+    check();
+    // Cualquier 401 de la API (sesión caducada o cerrada en otra pestaña) vuelve a la entrada.
+    const onLost = () =>
+      setSession((s) => (s.state === 'in' ? { state: 'out', registration: true, expired: true } : s));
+    window.addEventListener(SESSION_LOST, onLost);
+    return () => window.removeEventListener(SESSION_LOST, onLost);
+  }, []);
+
+  if (session.state === 'loading') return <Header />;
+  if (session.state === 'error') {
+    return (
+      <>
+        <Header />
+        <main className="mx-auto w-full max-w-[var(--container)] px-4 pt-10 sm:px-8 lg:px-12">
+          <LoadError what="NovaTasks" message={session.message} onRetry={check} />
+        </main>
+      </>
+    );
+  }
+  if (session.state === 'out') {
+    return (
+      <Auth
+        header={<Header />}
+        registration={session.registration}
+        expired={session.expired}
+        onAuthenticated={(user) => setSession({ state: 'in', user })}
+      />
+    );
+  }
+  return (
+    <Workspace
+      // Cambiar de cuenta monta la app desde cero: nada de la anterior se queda en pantalla.
+      key={session.user.id}
+      user={session.user}
+      onLogout={() => setSession({ state: 'out', registration: true, expired: false })}
+    />
+  );
+}
+
+function Header({ children }: { children?: ReactNode }) {
+  return (
+    <header className="sticky top-0 z-[var(--z-sticky-nav)] border-b border-line bg-surface">
+      <div className="mx-auto flex h-14 max-w-[var(--container)] items-stretch gap-4 px-4 sm:gap-8 sm:px-8 lg:px-12">
+        <Wordmark />
+        {children}
+        {!children && (
+          <div className="ml-auto flex items-center">
+            <ThemeToggle />
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [view, setView] = useState<View>('today');
   // Se incrementa tras cada captura para que la vista activa recargue.
   const [version, setVersion] = useState(0);
@@ -38,28 +118,26 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-[var(--z-sticky-nav)] border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 max-w-[var(--container)] items-stretch gap-4 px-4 sm:gap-8 sm:px-8 lg:px-12">
-          <Wordmark />
-          <nav aria-label="Vistas" className="nv-nav">
-            {NAV.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => setView(n.id)}
-                aria-current={view === n.id ? 'page' : undefined}
-                className="nv-tab"
-              >
-                {n.label}
-              </button>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <Status />
-            <ThemeToggle />
-          </div>
+      <Header>
+        <nav aria-label="Vistas" className="nv-nav">
+          {NAV.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => setView(n.id)}
+              aria-current={view === n.id ? 'page' : undefined}
+              className="nv-tab"
+            >
+              {n.label}
+            </button>
+          ))}
+        </nav>
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <Status />
+          <ThemeToggle />
+          <Account user={user} onLogout={onLogout} />
         </div>
-      </header>
+      </Header>
 
       <div className="mx-auto w-full max-w-[var(--container)] flex-1 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 sm:pb-24 lg:px-12">
         <NovaInput onCaptured={() => setVersion((v) => v + 1)} />
@@ -77,10 +155,47 @@ export default function App() {
   );
 }
 
+/** Quién tiene la sesión abierta y el botón para cerrarla. */
+function Account({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  async function logout() {
+    setBusy(true);
+    try {
+      await api.logout();
+    } catch {
+      /* sin red: la cookie caduca sola; en este navegador se sale igualmente */
+    }
+    onLogout();
+  }
+
+  return (
+    <div className="flex items-center gap-1 self-center">
+      <span className="nv-meta max-w-[14ch] truncate max-md:sr-only" title={user.email}>
+        {user.name}
+      </span>
+      <button
+        type="button"
+        onClick={logout}
+        disabled={busy}
+        className="nv-btn nv-btn-ghost nv-btn-icon"
+        aria-label={`Salir de la cuenta de ${user.name}`}
+        title="Salir"
+      >
+        <Icon name="log-out" size={18} />
+      </button>
+    </div>
+  );
+}
+
 function Wordmark() {
   return (
     // Mismo título que NovaHub: cuadrado Nova de 8px + nombre en display 800.
-    <a href="/" className="nv-focusable flex min-h-11 flex-none items-center gap-2.5 self-center rounded-xs" aria-label="NovaTasks, inicio">
+    <a
+      href="/"
+      className="nv-focusable flex min-h-11 flex-none items-center gap-2.5 self-center rounded-xs"
+      aria-label="NovaTasks, inicio"
+    >
       <span className="size-2 flex-none rounded-[1px] bg-nova" aria-hidden />
       <span className="font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] text-ink">
         NovaTasks
@@ -97,7 +212,10 @@ function Status() {
     let alive = true;
     const ping = () =>
       !document.hidden &&
-      fetch('/api/health', { signal: AbortSignal.timeout(8000), cache: 'no-store' })
+      fetch('/api/health', {
+        signal: AbortSignal.timeout(8000),
+        cache: 'no-store',
+      })
         .then((r) => alive && setOnline(r.ok))
         .catch(() => alive && setOnline(false));
     const offline = () => setOnline(false);

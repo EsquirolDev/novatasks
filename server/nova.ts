@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { LIMITS } from '../shared/types';
 import type { CaptureResult, DailyBriefing, InboxSource, NovaChatMessage, NovaChatReply, Project } from '../shared/types';
 import { today } from './db';
-import * as repo from './repo';
+import { DomainError, type Repo } from './repo';
 
 type Classification =
   | { kind: 'task'; title: string }
@@ -136,7 +136,7 @@ async function classifyWithLlm(text: string, projects: Project[]): Promise<Class
   return { kind: 'note', content: text.trim(), title: out.kind === 'note' && title ? title : null };
 }
 
-export async function classify(text: string): Promise<Classification> {
+export async function classify(repo: Repo, text: string): Promise<Classification> {
   const projects = repo.listProjects('active');
   const byPrefix = classifyByPrefix(text, projects);
   if (byPrefix) return byPrefix;
@@ -149,9 +149,9 @@ export async function classify(text: string): Promise<Classification> {
   return { kind: 'note', content: text.trim() };
 }
 
-export async function capture(text: string, source: InboxSource = 'web'): Promise<CaptureResult> {
+export async function capture(repo: Repo, text: string, source: InboxSource = 'web'): Promise<CaptureResult> {
   const inboxId = repo.createInbox(text, source);
-  const c = await classify(text);
+  const c = await classify(repo, text);
   let result: CaptureResult;
   switch (c.kind) {
     case 'task':
@@ -201,9 +201,9 @@ function fallbackTitle(content: string, title: string | null): string {
   return base.length > 80 ? `${base.slice(0, 77)}…` : base;
 }
 
-export async function chatAboutNote(noteId: number, messages: NovaChatMessage[]): Promise<NovaChatReply> {
+export async function chatAboutNote(repo: Repo, noteId: number, messages: NovaChatMessage[]): Promise<NovaChatReply> {
   const note = repo.getNote(noteId);
-  if (!note) throw new repo.DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
+  if (!note) throw new DomainError('NOT_FOUND', 'Esta idea ya no existe', 404);
 
   const fallback: NovaChatReply = {
     reply: 'Ahora mismo no puedo consultar a Claude, así que te propongo la idea tal cual como tarea. Cámbiala a tu gusto.',
@@ -233,7 +233,7 @@ export async function chatAboutNote(noteId: number, messages: NovaChatMessage[])
 
 // ─── Briefing matutino ─────────────────────────────────────────────────────
 
-export async function dailyBriefing(date = today()): Promise<DailyBriefing> {
+export async function dailyBriefing(repo: Repo, date = today()): Promise<DailyBriefing> {
   const projects = repo.listProjects('active').map(({ id, title, save_point, next_step }) => ({
     id,
     title,
