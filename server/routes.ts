@@ -104,9 +104,35 @@ function startSession(req: FastifyRequest, reply: FastifyReply, user: User) {
 
 const MIN = 60_000;
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function isCrossSite(req: FastifyRequest): boolean {
+  const site = req.headers['sec-fetch-site'];
+  if (typeof site === 'string') return site !== 'same-origin' && site !== 'none';
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    const host = req.headers['x-forwarded-host'] ?? req.headers.host;
+    return new URL(origin).host !== String(host).split(',')[0].trim();
+  } catch {
+    return true;
+  }
+}
+
 export async function routes(app: FastifyInstance) {
   app.decorateRequest('user', null);
   app.decorateRequest('repo', null as unknown as Repo);
+
+  // CSRF: lo que cambia datos solo se acepta desde la propia web. SameSite=Lax no basta,
+  // porque otro subdominio del mismo dominio (otra web del servidor) cuenta como «el mismo sitio».
+  // Los navegadores envían Sec-Fetch-Site; si no, se compara Origin con Host. Hermes o curl no
+  // mandan ninguna de las dos y siguen necesitando la cookie de sesión.
+  app.addHook('onRequest', async (req, reply) => {
+    if (SAFE_METHODS.has(req.method)) return;
+    if (isCrossSite(req)) {
+      return reply.code(403).send({ error: 'FORBIDDEN', message: 'Esta acción solo se puede hacer desde NovaTasks' });
+    }
+  });
 
   // Toda ruta de la API pide sesión salvo las marcadas como públicas.
   app.addHook('onRequest', async (req, reply) => {

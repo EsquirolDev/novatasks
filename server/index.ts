@@ -1,6 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
@@ -48,6 +49,35 @@ await app.register(routes);
 
 // En producción, la misma API sirve la web compilada (un solo proceso).
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
+
+// Cabeceras de seguridad en todas las respuestas. La CSP solo deja cargar lo de esta misma web;
+// el script en línea de index.html (tema antes de pintar) se permite por su hash.
+const inlineScripts = existsSync(resolve(dist, 'index.html'))
+  ? [...readFileSync(resolve(dist, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+      (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
+    )
+  : [];
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' ${inlineScripts.join(' ')}`.trim(),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+app.addHook('onSend', async (_req, reply) => {
+  reply.header('content-security-policy', CSP);
+  reply.header('x-content-type-options', 'nosniff');
+  reply.header('x-frame-options', 'DENY');
+  reply.header('referrer-policy', 'same-origin');
+  reply.header('cross-origin-opener-policy', 'same-origin');
+  reply.header('permissions-policy', 'camera=(), geolocation=(), microphone=()');
+  if (process.env.NODE_ENV === 'production') reply.header('strict-transport-security', 'max-age=31536000');
+});
 if (existsSync(dist)) {
   await app.register(fastifyStatic, {
     root: dist,
