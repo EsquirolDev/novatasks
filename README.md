@@ -44,7 +44,16 @@ Hay que entrar para usar NovaTasks. Cada cuenta tiene **su propia base de datos*
 
 La sesión es una cookie `httpOnly` (`SameSite=Lax`, `Secure` en producción) que dura 30 días desde el último uso;
 en `users.db` solo se guarda el SHA-256 del token. Entrar admite 8 intentos por correo cada 15 min (y 30 por IP);
-crear cuentas, 5 por IP cada hora. `REGISTRATION=closed` cierra el registro.
+no hay registro desde la web.
+
+**Crear cuentas:** solo desde el servidor, porque Nova usa la suscripción de Claude de este equipo y cualquier
+cuenta podría gastarla:
+
+```bash
+npm run create-user -- --name "Nombre" --email correo@ejemplo.com
+```
+
+Pide la contraseña sin mostrarla.
 
 **Datos de antes de las cuentas:** la primera cuenta que se registra se queda el contenido de
 `data/novatasks.db`, que se renombra a `novatasks.db.migrado-a-usuario-<id>` (no se borra).
@@ -91,8 +100,7 @@ Todas las rutas piden sesión (si no, 401 `UNAUTHENTICATED`) salvo `/api/health`
 
 | Método         | Ruta                     | Descripción                                                     |
 | -------------- | ------------------------ | --------------------------------------------------------------- |
-| GET            | `/api/auth/me`           | `{ user, registration }`; `user` es null sin sesión             |
-| POST           | `/api/auth/register`     | `{ name, email, password }` → crea la cuenta y abre sesión      |
+| GET            | `/api/auth/me`           | `{ user }`; `user` es null sin sesión                           |
 | POST           | `/api/auth/login`        | `{ email, password }` → abre sesión (cookie `nt_session`)       |
 | POST           | `/api/auth/logout`       | cierra la sesión de este navegador                              |
 | POST           | `/api/inbox`             | `{ text, source? }` → Nova crea tarea, nota o punto de guardado |

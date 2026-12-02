@@ -35,7 +35,6 @@ export interface AuthResponse {
 
 export interface AuthStatus {
   user: User | null;
-  registration: boolean; // ¿se pueden crear cuentas nuevas?
 }
 
 export interface Project {

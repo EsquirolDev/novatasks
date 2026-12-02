@@ -54,10 +54,8 @@ const toUser = ({ id, email, name, created_at }: UserRow): User => ({ id, email,
 const findByEmail = (email: string) =>
   usersDb.prepare('SELECT * FROM users WHERE email = ?').get(email.trim()) as UserRow | undefined;
 
-export const registrationOpen = () => process.env.REGISTRATION !== 'closed';
-
-export async function register(input: { name: string; email: string; password: string }): Promise<User> {
-  if (!registrationOpen()) throw new DomainError('REGISTRATION_CLOSED', 'El registro de cuentas nuevas está cerrado', 403);
+/** Crea una cuenta. Solo desde el servidor (server/create-user.ts): la web no tiene registro. */
+export async function createUser(input: { name: string; email: string; password: string }): Promise<User> {
   const password_hash = await hashPassword(input.password);
   const email = input.email.trim().toLowerCase();
 

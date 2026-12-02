@@ -83,8 +83,6 @@ export function errorText(err: unknown, action?: string, { retryHint = true } = 
 export const api = {
   me: () => request<AuthStatus>('GET', '/auth/me'),
   login: (email: string, password: string) => request<AuthResponse>('POST', '/auth/login', { email, password }),
-  register: (input: { name: string; email: string; password: string }) =>
-    request<AuthResponse>('POST', '/auth/register', input),
   logout: () => request<void>('POST', '/auth/logout'),
 
   today: () => request<TodayResponse>('GET', '/today'),

@@ -87,14 +87,6 @@ const email = z
   .min(1, 'Escribe tu correo')
   .max(LIMITS.email, 'Ese correo es demasiado largo')
   .pipe(z.email({ error: 'Ese correo no parece válido' }));
-const Register = z.object({
-  name: text(LIMITS.name, 'Escribe tu nombre', `El nombre no puede pasar de ${LIMITS.name} caracteres`),
-  email,
-  password: z
-    .string({ error: 'Elige una contraseña' })
-    .min(LIMITS.passwordMin, `La contraseña necesita al menos ${LIMITS.passwordMin} caracteres`)
-    .max(LIMITS.passwordMax, `La contraseña no puede pasar de ${LIMITS.passwordMax} caracteres`),
-});
 const Login = z.object({
   email,
   password: z.string({ error: 'Escribe tu contraseña' }).min(1, 'Escribe tu contraseña').max(LIMITS.passwordMax),
@@ -128,19 +120,9 @@ export async function routes(app: FastifyInstance) {
   app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }));
 
   // ─── Cuentas ─────────────────────────────────────────────────────────────
-  app.get('/api/auth/me', { config: { public: true } }, async (req): Promise<AuthStatus> => ({
-    user: req.user,
-    registration: auth.registrationOpen(),
-  }));
-
-  app.post('/api/auth/register', { config: { public: true } }, async (req, reply): Promise<AuthResponse> => {
-    auth.throttle(`register:${req.ip}`, 5, 60 * MIN);
-    const body = Register.parse(req.body ?? {});
-    const user = await auth.register(body);
-    startSession(req, reply, user);
-    reply.code(201);
-    return { user };
-  });
+  // No hay registro desde la web: Nova usa la suscripción de Claude del dueño, así que
+  // las cuentas solo se crean en el servidor con `npm run create-user`.
+  app.get('/api/auth/me', { config: { public: true } }, async (req): Promise<AuthStatus> => ({ user: req.user }));
 
   app.post('/api/auth/login', { config: { public: true } }, async (req, reply): Promise<AuthResponse> => {
     const body = Login.parse(req.body ?? {});

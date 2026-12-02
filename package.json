@@ -10,7 +10,8 @@
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "create-user": "tsx server/create-user.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

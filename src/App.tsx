@@ -21,7 +21,7 @@ const NAV: { id: View; label: string }[] = [
 type Session =
   | { state: 'loading' }
   | { state: 'error'; message: string }
-  | { state: 'out'; registration: boolean; expired: boolean }
+  | { state: 'out'; expired: boolean }
   | { state: 'in'; user: User };
 
 export default function App() {
@@ -31,7 +31,7 @@ export default function App() {
     try {
       const me = await api.me();
       setSession(
-        me.user ? { state: 'in', user: me.user } : { state: 'out', registration: me.registration, expired: false },
+        me.user ? { state: 'in', user: me.user } : { state: 'out', expired: false },
       );
     } catch (err) {
       setSession({ state: 'error', message: errorText(err) });
@@ -42,7 +42,7 @@ export default function App() {
     check();
     // Cualquier 401 de la API (sesión caducada o cerrada en otra pestaña) vuelve a la entrada.
     const onLost = () =>
-      setSession((s) => (s.state === 'in' ? { state: 'out', registration: true, expired: true } : s));
+      setSession((s) => (s.state === 'in' ? { state: 'out', expired: true } : s));
     window.addEventListener(SESSION_LOST, onLost);
     return () => window.removeEventListener(SESSION_LOST, onLost);
   }, []);
@@ -62,7 +62,6 @@ export default function App() {
     return (
       <Auth
         header={<Header />}
-        registration={session.registration}
         expired={session.expired}
         onAuthenticated={(user) => setSession({ state: 'in', user })}
       />
@@ -73,7 +72,7 @@ export default function App() {
       // Cambiar de cuenta monta la app desde cero: nada de la anterior se queda en pantalla.
       key={session.user.id}
       user={session.user}
-      onLogout={() => setSession({ state: 'out', registration: true, expired: false })}
+      onLogout={() => setSession({ state: 'out', expired: false })}
     />
   );
 }
